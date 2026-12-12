@@ -56,7 +56,7 @@ textarea{min-height:200px;font-family:ui-monospace,monospace;font-size:12px}
 <header><h1>🎾 해단모 랭킹 <small id="st" style="font-size:12px;color:var(--mu);font-weight:400"></small> <span id="au" style="margin-left:6px"></span></h1><div id="bn"></div><nav id="nav"></nav></header>
 <main id="main"></main>
 <script>
-var KEY='tennis-rank-v1',BASE={S:5,A:4,B:3,C:2},TABS=[['rank','랭킹'],['imp','입력'],['log','기록'],['trn','대진표'],['adj','점수 추가'],['h2h','상대전적'],['per','개인기록'],['pl','선수등록'],['bk','백업']];
+var KEY='tennis-rank-v1',BASE={S:5,A:4,B:3,C:2},TABS=[['rank','랭킹'],['imp','입력'],['log','기록'],['trn','대진표'],['adj','점수 추가'],['h2h','상대전적'],['per','개인기록'],['abs','월별 미참가'],['pl','선수등록'],['bk','백업']];
 var SEED='박승태S 이홍석S 김병식S 황두진S 강민철A 김경준A 송기정S 최재용B 정희석S 이건호A 박장우A 손중환B 박동재B 김영근A 신성현B 윤기진A 신민식B 이남식B 김형준B 김진B 배종원B 김민석B 송성영A 현성욱B 이규창B 박대영A 최경석B 강민석B 정성범B 홍연택B 정석호B 윤병우B 박재현C 김지윤C 강경원C 박정민C 최현준B'.split(' ');
 var S,tab='rank',msg='',mtype='',h2p=null,h2o=null,today=new Date(),dt=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
 function seed(){var i=0;return{nid:100,adj:[],moves:[],players:SEED.map(function(s){return{id:++i,name:s.slice(0,-1),grade:s.slice(-1)}}),matches:[]}}
@@ -121,6 +121,13 @@ function view(){if(!ready)return '<div class="card mu">불러오는 중…</div>
       if(h2o&&P(h2o)){h+='<div class="card"><b>'+pn(h2p)+' vs '+pn(h2o)+'</b> <span class="mu">(현재 '+rk(C,h2p)+' · '+rk(C,h2o)+')</span>';
         sorted().filter(function(m){return(m.w==h2p&&m.l==h2o)||(m.w==h2o&&m.l==h2p)}).forEach(function(m){h+='<div class="m"><span class="mu">'+m.date+'</span><span class="p">'+(m.w==h2p?'<span class="w">승</span>':'<span class="ls">패</span>')+' <span class="mu">'+m.fmt+'게임'+(m.score?' · '+esc(m.score):'')+'</span></span>'+(C.promo[m.id]?'<div class="pro">'+esc(C.promo[m.id])+'</div>':'')+'</div>'});h+='</div>'}
     }
+  }
+  if(tab=='abs'){
+    var mm={},cm=td().slice(0,7),mem=C.order.slice(0,41);
+    S.matches.forEach(function(m){var k=m.date.slice(0,7);mm[k]=mm[k]||{n:0,p:{}};mm[k].n++;mm[k].p[m.w]=1;mm[k].p[m.l]=1});
+    mm[cm]=mm[cm]||{n:0,p:{}};
+    h='<p class="mu" style="margin:0 2px 8px">월별로 경기를 한 번도 하지 않은 회원입니다. (랭킹표에 보이는 '+mem.length+'명 기준, 대진표 경기 포함)</p>'+Object.keys(mm).sort().reverse().map(function(k){var o=mm[k],ab=mem.filter(function(id){return !o.p[id]});
+      return '<div class="card"><b>'+k+'</b> <span class="mu">경기 '+o.n+'건 · 미참가 '+ab.length+'명 / '+mem.length+'명</span><div style="margin-top:6px">'+(ab.length?ab.map(function(id){return '<span style="display:inline-block;border:1px solid var(--ln);border-radius:12px;padding:0 8px;margin:0 4px 4px 0;font-size:13px">'+esc(P(id).name)+'</span>'}).join(''):'<span class="mu">모두 참가했습니다.</span>')+'</div></div>'}).join('');
   }
   if(tab=='trn'){
     var brsL=brList().slice().sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id}),cur=brsL.find(function(b){return b.id==trId})||brsL[0];
