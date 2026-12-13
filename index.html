@@ -56,7 +56,6 @@ textarea{min-height:200px;font-family:ui-monospace,monospace;font-size:12px}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 </head>
 <body>
 <header><h1>🎾 해단모 랭킹 <small id="st" style="font-size:12px;color:var(--mu);font-weight:400"></small> <span id="au" style="margin-left:6px"></span></h1><div id="bn"></div><nav id="nav"></nav></header>
@@ -283,10 +282,46 @@ function showImg(u){capUrl=u;var sh=!!(navigator.share&&window.File);ovl('<div s
 function cpImg(){try{navigator.clipboard.write([new ClipboardItem({'image/png':d2b(capUrl)})]).then(function(){ovm('복사했습니다.')},function(){ovm('복사가 막혀 있습니다. 이미지를 길게 눌러 저장하세요.')})}catch(e){ovm('복사가 막혀 있습니다. 이미지를 길게 눌러 저장하세요.')}}
 function shImg(){try{var f=new File([d2b(capUrl)],'haedanmo-ranking.png',{type:'image/png'});navigator.share({files:[f]}).catch(function(){ovm('공유가 취소되었거나 막혀 있습니다. 이미지를 길게 눌러 저장하세요.')})}catch(e){ovm('공유가 막혀 있습니다. 이미지를 길게 눌러 저장하세요.')}}
 function cap(id){var el=document.getElementById(id);if(!el)return;
-  if(!window.html2canvas){ovl('<div style="padding:40px 0">캡쳐 기능을 불러오지 못했습니다.<br>기기의 기본 화면 캡쳐 기능을 이용해 주세요.<br><button class="btn" onclick="closeO()">닫기</button></div>');return}
   ovl('<div style="padding:40px 0">이미지를 만드는 중…</div>');
-  var bg=getComputedStyle(document.body).backgroundColor;document.body.classList.add('capm');var sw=el.style.width;el.style.width='max-content';
-  html2canvas(el,{scale:2,backgroundColor:bg}).then(function(cv){el.style.width=sw;document.body.classList.remove('capm');showImg(cv.toDataURL('image/png'))}).catch(function(){el.style.width=sw;document.body.classList.remove('capm');ovl('<div style="padding:40px 0">캡쳐에 실패했습니다.<br><button class="btn" onclick="closeO()">닫기</button></div>')})}
+  /* 외부 라이브러리(html2canvas/CDN)에 의존하지 않고 표를 캔버스에 직접 그린다.
+     CDN 차단·오프라인·iOS 사파리에서도 동작하도록 하기 위함. */
+  setTimeout(function(){try{
+    var table=el.querySelector('table');if(!table)throw new Error('no table');
+    var rows=table.rows,titleEl=el.querySelector('div');
+    var title=titleEl?titleEl.textContent.trim():'해단모 랭킹';
+    var W=Math.max(Math.min(el.clientWidth||360,820),320),pad=8,tw=W-pad*2;
+    var headH=26,rowH=22,titleH=30,H=titleH+headH+rowH*(rows.length-1)+pad;
+    var cols=[],sum=0,i,j;
+    for(j=0;j<rows[0].cells.length;j++){var cw=rows[0].cells[j].offsetWidth||40;cols.push(cw);sum+=cw}
+    cols=cols.map(function(c){return tw*c/sum});
+    var scale=Math.min(2,window.devicePixelRatio||1);
+    if(H*scale>12000)scale=12000/H;
+    var cv=document.createElement('canvas');cv.width=Math.round(W*scale);cv.height=Math.round(H*scale);
+    var x=cv.getContext('2d');x.scale(scale,scale);
+    var cs=getComputedStyle(document.body);
+    x.fillStyle=cs.backgroundColor||'#fff';x.fillRect(0,0,W,H);
+    x.fillStyle=cs.color||'#000';x.font='700 15px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+    x.textBaseline='middle';x.textAlign='left';x.fillText(title,pad+2,titleH/2);
+    var y=titleH;
+    for(i=0;i<rows.length;i++){
+      var rh=i==0?headH:rowH,cx=pad;
+      for(j=0;j<rows[i].cells.length;j++){
+        var cell=rows[i].cells[j],txt=cell.textContent.trim();
+        if(i==0||j==0){x.fillStyle='#000';x.fillRect(cx,y,cols[j],rh);x.fillStyle='#fff'}
+        else{x.fillStyle=cs.color||'#000'}
+        x.font=(i==0||j==0?'700 ':'')+'12px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+        x.textAlign='center';
+        x.fillText(txt,cx+cols[j]/2,y+rh/2+0.5,cols[j]-4);
+        x.strokeStyle='rgba(128,128,128,.55)';x.lineWidth=0.5;
+        x.strokeRect(cx+0.25,y+0.25,cols[j]-0.5,rh-0.5);
+        cx+=cols[j];
+      }
+      y+=rh;
+    }
+    showImg(cv.toDataURL('image/png'));
+  }catch(e){
+    ovl('<div style="padding:40px 0">캡쳐에 실패했습니다.<br><span style="font-size:12px;opacity:.7">'+esc(e&&e.message?e.message:e)+'</span><br><button class="btn" onclick="closeO()">닫기</button></div>');
+  }},30)}
 var SEASON='2026-12-16';
 var INITPTS=[273,223,541,70,2200,475,925,1045,341,1273,574,413,519,386,305,452,398,357,121,425,296,187,343,276,370,156,137,257,26,261,14,24,309,36,27,2,25,0,0,0,0];
 var irMsg='',INIT40='박승태 송기정 김병식 정희석 이홍석 김영근 최정훈 이건호 강민철 황두진 박동재 송성영 최경석 신성현 이남식 박대영 김경준 현성욱 최현준 윤기진 최원민 김진 홍연택 정석호 윤병우 김민석 강민석 이규창 하맹호 이동훈 김종수 박재현 이준수 배종원 정성범 손중환 이경률 김지윤 임승권 김종현'.split(' ');
