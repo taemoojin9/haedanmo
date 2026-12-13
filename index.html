@@ -307,11 +307,27 @@ function cap(id){var el=document.getElementById(id);if(!el)return;
       var rh=i==0?headH:rowH,cx=pad;
       for(j=0;j<rows[i].cells.length;j++){
         var cell=rows[i].cells[j],txt=cell.textContent.trim();
-        if(i==0||j==0){x.fillStyle='#000';x.fillRect(cx,y,cols[j],rh);x.fillStyle='#fff'}
-        else{x.fillStyle=cs.color||'#000'}
+        var ccs=getComputedStyle(cell),cbg=ccs.backgroundColor;
+        /* 셀 배경색(랭킹 상승 시 노란 강조 등)과 글자색을 화면 그대로 반영 */
+        if(cbg&&cbg!='transparent'&&cbg!='rgba(0, 0, 0, 0)'){x.fillStyle=cbg;x.fillRect(cx,y,cols[j],rh)}
+        else if(i==0||j==0){x.fillStyle='#000';x.fillRect(cx,y,cols[j],rh)}
+        x.fillStyle=ccs.color||cs.color||'#000';
         x.font=(i==0||j==0?'700 ':'')+'12px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
-        x.textAlign='center';
-        x.fillText(txt,cx+cols[j]/2,y+rh/2+0.5,cols[j]-4);
+        var up=txt.indexOf('▲');
+        if(up>0){
+          /* "3 ▲2" 형태: 순위 숫자는 셀 색상, 상승 표시는 빨간색으로 */
+          var main=txt.slice(0,up).trim(),sub=txt.slice(up);
+          var mw=x.measureText(main+' ').width;
+          x.font='700 10px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+          var sw2=x.measureText(sub).width,tx0=cx+(cols[j]-mw-sw2)/2;
+          x.font=(i==0||j==0?'700 ':'')+'12px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+          x.textAlign='left';x.fillText(main+' ',tx0,y+rh/2+0.5);
+          x.font='700 10px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+          x.fillStyle='#d00';x.fillText(sub,tx0+mw,y+rh/2+0.5);
+        }else{
+          x.textAlign='center';
+          x.fillText(txt,cx+cols[j]/2,y+rh/2+0.5,cols[j]-4);
+        }
         x.strokeStyle='rgba(128,128,128,.55)';x.lineWidth=0.5;
         x.strokeRect(cx+0.25,y+0.25,cols[j]-0.5,rh-0.5);
         cx+=cols[j];
