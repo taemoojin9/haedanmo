@@ -46,10 +46,10 @@ textarea{min-height:200px;font-family:ui-monospace,monospace;font-size:12px}
 .capm .wrap{overflow:visible!important}.capm .rk{width:100%;max-width:none;table-layout:fixed}body.capm{font-size:11px}.capm th,.capm td{padding:3px 2px}.capm th{font-size:10px}.capm .card{padding:4px;margin:0;border-radius:6px}.capm .rkc{padding:4px!important}.capm #capA{padding:4px!important}.capm .mu{font-size:10px}
 
 /* 랭킹표 좌우 폭을 카드 안쪽 너비에 맞춤 */
-.rkc{width:100%;min-width:0;padding:4px!important}
+.rkc{width:100%;min-width:0;padding:4px 8px 8px!important}
 .rk{width:100%;table-layout:fixed;margin:0}
 .rk th,.rk td{padding-left:3px!important;padding-right:3px!important}
-@media (max-width:600px){.rkc{padding-left:2px;padding-right:2px}}
+@media (max-width:600px){.rkc{padding-left:8px!important;padding-right:8px!important}}
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="해단모 랭킹">
@@ -96,7 +96,7 @@ function opts(order,sel){return '<option value="">선택</option>'+order.map(fun
 function view(){if(!ready)return '<div class="card mu">불러오는 중…</div>';
   var C=calc(tab=='rank'?rankAsOf:null),h='';
   if(tab=='rank'){
-    var sel='<div class="card"><label>기준일 (과거 랭킹 조회)</label><select onchange="rankAsOf=this.value||null;draw()"><option value="">최신 (현재)</option>'+dopts(rankAsOf,allDates())+'</select><div style="margin-top:8px"><button class="btn sm" data-t="capA" onclick="cap(this.dataset.t)">📷 화면 캡쳐</button></div></div>';h='<div id="capA" style="background:var(--bg);padding:8px"><div style="font-weight:700;margin:0 2px 6px">🎾 해단모 랭킹 · '+(rankAsOf||(C.dates.length?C.dates[C.dates.length-1]:td()))+' 기준</div><div class="card wrap rkc"><table class="rk">'+rkHead()+
+    var sel='<div class="card"><label>기준일 (과거 랭킹 조회)</label><select onchange="rankAsOf=this.value||null;draw()"><option value="">최신 (현재)</option>'+dopts(rankAsOf,allDates())+'</select><div style="margin-top:8px"><button class="btn sm" data-t="capA" onclick="cap(this.dataset.t)">📷 화면 캡쳐</button></div></div>';h='<div id="capA" style="background:var(--bg);padding:0"><div style="font-weight:700;margin:0 2px 6px">🎾 해단모 랭킹 · '+(rankAsOf||(C.dates.length?C.dates[C.dates.length-1]:td()))+' 기준</div><div class="card wrap rkc"><table class="rk">'+rkHead()+
     rkList(C).map(function(x){var id=x.id,i=x.i,p=P(id),s=C.st[id],n=s.w+s.l,pr=1+C.order.filter(function(o){return C.st[o].pt>s.pt}).length;
       return '<tr><td'+rkTd(C,id,i)+'>'+rkCell(C,id,i)+'</td><td>'+gt(p.grade)+'</td><td class="l">'+esc(p.name)+'</td><td>'+(n||C.reset?s.w:'')+'</td><td>'+(n||C.reset?s.l:'')+'</td><td>'+(n||C.reset?n:'')+'</td><td>'+(n?Math.round(s.w/n*100)+'%':C.reset?'0%':'')+'</td><td>'+(n||s.pt||C.reset?s.pt:'')+'</td></tr>'}).join('')+'</table></div>'+
     '</div>'+sel
@@ -289,7 +289,7 @@ function cap(id){var el=document.getElementById(id);if(!el)return;
     var table=el.querySelector('table');if(!table)throw new Error('no table');
     var rows=table.rows,titleEl=el.querySelector('div');
     var title=titleEl?titleEl.textContent.trim():'해단모 랭킹';
-    var W=Math.max(Math.min(el.clientWidth||360,820),320),pad=8,tw=W-pad*2;
+    var W=Math.max(Math.min(el.clientWidth||360,820),320),pad=16,tw=W-pad*2;
     var headH=26,rowH=22,titleH=30,H=titleH+headH+rowH*(rows.length-1)+pad;
     var cols=[],sum=0,i,j;
     for(j=0;j<rows[0].cells.length;j++){var cw=rows[0].cells[j].offsetWidth||40;cols.push(cw);sum+=cw}
