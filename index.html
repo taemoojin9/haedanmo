@@ -61,7 +61,7 @@ var SEED='박승태S 이홍석S 김병식S 황두진S 강민철A 김경준A 송�
 var S,tab='rank',msg='',mtype='',h2p=null,h2o=null,today=new Date(),dt=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
 function seed(){var i=0;return{nid:100,adj:[],moves:[],players:SEED.map(function(s){return{id:++i,name:s.slice(0,-1),grade:s.slice(-1)}}),matches:[]}}
 function evs(){return S.matches.concat(S.moves.map(function(v){return{id:v.id,date:v.date,mv:1,p:v.p,to:v.to,memo:v.memo}})).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id})}
-function fix(){S.adj=S.adj||[];S.moves=S.moves||[];S.seasons=S.seasons||[SEASON];S.brs=S.brs||[];S.players.forEach(function(p){if(p.bonus){S.adj.push({id:S.nid++,date:dt,p:p.id,pts:p.bonus,memo:'기존 추가점수'})}delete p.bonus})}
+function fix(){S.adj=S.adj||[];S.moves=S.moves||[];S.seasons=S.seasons||[SEASON];S.brs=S.brs||[];S.rankLimit=S.rankLimit||41;S.players.forEach(function(p){if(p.bonus){S.adj.push({id:S.nid++,date:dt,p:p.id,pts:p.bonus,memo:'기존 추가점수'})}delete p.bonus})}
 function load(){try{var r=localStorage.getItem(KEY);if(r){S=JSON.parse(r);fix();return}}catch(e){}S=seed();fix()}
 function save(){var j=JSON.stringify(S);try{localStorage.setItem(KEY,j)}catch(e){}pushR(j)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -91,8 +91,8 @@ function opts(order,sel){return '<option value="">선택</option>'+order.map(fun
 function view(){if(!ready)return '<div class="card mu">불러오는 중…</div>';
   var C=calc(tab=='rank'?rankAsOf:null),h='';
   if(tab=='rank'){
-    var sel='<div class="card"><label>기준일 (과거 랭킹 조회)</label><select onchange="rankAsOf=this.value||null;draw()"><option value="">최신 (현재)</option>'+dopts(rankAsOf,allDates())+'</select><div style="margin-top:8px"><button class="btn sm" data-t="capA" onclick="cap(this.dataset.t)">📷 화면 캡쳐</button></div></div>';h='<div id="capA" style="background:var(--bg);padding:8px"><div style="font-weight:700;margin:0 2px 6px">🎾 해단모 랭킹 · '+(rankAsOf||(C.dates.length?C.dates[C.dates.length-1]:td()))+' 기준</div><div class="card wrap rkc"><table class="rk"><tr><th>랭킹</th><th>등급</th><th>이름</th><th>승</th><th>패</th><th>경기수</th><th>%</th><th>포인트</th></tr>'+
-    C.order.slice(0,41).map(function(id,i){var p=P(id),s=C.st[id],n=s.w+s.l,pr=1+C.order.filter(function(o){return C.st[o].pt>s.pt}).length;
+    var sel='<div class="card"><label>기준일 (과거 랭킹 조회)</label><select onchange="rankAsOf=this.value||null;draw()"><option value="">최신 (현재)</option>'+dopts(rankAsOf,allDates())+'</select><div style="margin-top:8px"><button class="btn sm" data-t="capA" onclick="cap(this.dataset.t)">📷 화면 캡쳐</button></div></div>';h='<div id="capA" style="background:var(--bg);padding:8px"><div style="font-weight:700;margin:0 2px 6px">🎾 해단모 랭킹 · '+(rankAsOf||(C.dates.length?C.dates[C.dates.length-1]:td()))+' 기준</div><div class="card wrap rkc"><table class="rk">'+rkHead()+
+    rkList(C).map(function(x){var id=x.id,i=x.i,p=P(id),s=C.st[id],n=s.w+s.l,pr=1+C.order.filter(function(o){return C.st[o].pt>s.pt}).length;
       return '<tr><td'+rkTd(C,id,i)+'>'+rkCell(C,id,i)+'</td><td>'+gt(p.grade)+'</td><td class="l">'+esc(p.name)+'</td><td>'+(n||C.reset?s.w:'')+'</td><td>'+(n||C.reset?s.l:'')+'</td><td>'+(n||C.reset?n:'')+'</td><td>'+(n?Math.round(s.w/n*100)+'%':C.reset?'0%':'')+'</td><td'+(pr<=3&&s.pt>0?' style="color:#d00;font-weight:600"':'')+'>'+(n||s.pt||C.reset?s.pt:'')+(pr<=8&&s.pt>0?' <span style="color:'+(pr<=3?'#d00':'inherit')+';font-weight:'+(pr<=3?'700':'400')+'">('+pr+'위)</span>':'')+'</td></tr>'}).join('')+'</table></div>'+
     '</div>'+sel
   }
@@ -123,7 +123,7 @@ function view(){if(!ready)return '<div class="card mu">불러오는 중…</div>
     }
   }
   if(tab=='abs'){
-    var mm={},cm=td().slice(0,7),mem=C.order.slice(0,41),jm={};mem.forEach(function(id){jm[id]=joinedOf(id)});
+    var mm={},cm=td().slice(0,7),mem=C.order.slice(0,S.rankLimit||41),jm={};mem.forEach(function(id){jm[id]=joinedOf(id)});
     S.matches.forEach(function(m){var k=m.date.slice(0,7);mm[k]=mm[k]||{n:0,p:{}};mm[k].n++;mm[k].p[m.w]=1;mm[k].p[m.l]=1});
     mm[cm]=mm[cm]||{n:0,p:{}};
     h='<p class="mu" style="margin:0 2px 8px">월별로 경기를 한 번도 하지 않은 회원입니다. (랭킹표에 보이는 '+mem.length+'명 기준, 대진표 경기 포함. 등록일 이전 달에는 이름을 넣지 않고, 등록일이 없으면 첫 경기일을 등록일로 봅니다.)'+(mem.filter(function(id){return !jm[id]}).length?'<br>등록일을 알 수 없는 회원: '+esc(mem.filter(function(id){return !jm[id]}).map(function(id){return P(id).name}).join(', '))+' (경기 기록이 없어 제외됨, 선수등록에서 등록일을 입력하세요)':'')+'</p>'+Object.keys(mm).sort().reverse().map(function(k){var o=mm[k],ct=mem.filter(function(id){return jm[id]&&jm[id].slice(0,7)<=k}).length,ab=mem.filter(function(id){return !o.p[id]&&jm[id]&&jm[id].slice(0,7)<=k});
@@ -164,7 +164,7 @@ function view(){if(!ready)return '<div class="card mu">불러오는 중…</div>
     h='<div class="card"><div class="row"><div><label>날짜</label><input type="date" id="a_d" value="'+dt+'"></div><div><label>선수</label><select id="a_p">'+opts(C.order)+'</select></div></div><div class="row"><div><label>점수 (감점은 -)</label><input type="number" id="a_s" step="any" placeholder="예: 3"></div><div><label>사유 (선택)</label><input id="a_m" placeholder="예: 대회 우승"></div></div><button class="btn" onclick="addA()">내역 추가</button><div class="msg '+mtype+'">'+msg+'</div></div><div class="card">'+(S.adj.length?S.adj.slice().sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id}).map(function(a){return '<div class="m"><span class="mu" style="width:84px">'+a.date+'</span><span class="p">'+pn(a.p)+' <b class="'+(a.pts>=0?'w':'ls')+'">'+(a.pts>0?'+':'')+a.pts+'</b> <span class="mu">'+esc(a.memo||'')+'</span></span><button class="btn sm d" onclick="delA('+a.id+')">삭제</button></div>'}).join(''):'<span class="mu">입력된 내역이 없습니다.</span>')+'</div>'+'<div class="card"><b>목표 포인트로 맞추기</b><label>현재 랭킹 1위부터 순서대로 목표 포인트 (줄마다 하나, 1위부터 필요한 만큼)</label><textarea id="a_b" style="min-height:120px">'+INITPTS.join('\n')+'</textarea><button class="btn" onclick="fitA()">차이를 추가점수로 입력</button></div>'+seasonCard()
   }
   if(tab=='pl'){
-    h='<div class="card"><b>초기 랭킹 일괄 설정</b><label>순위순으로 이름 (줄마다 하나, 목록에 없는 이름은 회원으로 등록)</label><textarea id="ir_t" style="min-height:150px;font-size:13px">'+INIT40.join('\n')+'</textarea><button class="btn" onclick="applyInit()">초기 랭킹 적용</button><div class="msg">'+irMsg+'</div></div><div class="card"><b>선수 추가</b><div class="row"><div><label>이름</label><input id="p_n"></div><div><label>등급</label><select id="p_g"><option>S</option><option>A</option><option selected>B</option><option>C</option></select></div></div><button class="btn" onclick="addP()">추가</button>'+
+    h='<div class="card"><b>랭킹표 표시 인원</b><div class="row"><div><input type="number" id="rl_n" min="1" value="'+(S.rankLimit||41)+'"></div><div><button class="btn" style="margin-top:0" onclick="setRL()">적용</button></div></div><div class="mu" style="margin-top:6px">랭킹표와 월별 미참가에서 위에서 몇 위까지 보일지 정해요. 예: 42로 바꾸면 42위까지 보여요.</div><div class="msg">'+rlMsg+'</div></div><div class="card"><b>초기 랭킹 일괄 설정</b><label>순위순으로 이름 (줄마다 하나, 목록에 없는 이름은 회원으로 등록)</label><textarea id="ir_t" style="min-height:150px;font-size:13px">'+INIT40.join('\n')+'</textarea><button class="btn" onclick="applyInit()">초기 랭킹 적용</button><div class="msg">'+irMsg+'</div></div><div class="card"><b>선수 추가</b><div class="row"><div><label>이름</label><input id="p_n"></div><div><label>등급</label><select id="p_g"><option>S</option><option>A</option><option selected>B</option><option>C</option></select></div></div><button class="btn" onclick="addP()">추가</button>'+
     '<label>여러 명 한 번에 (줄마다 "이름 등급")</label><textarea id="p_b" style="min-height:70px" placeholder="홍길동 B&#10;김철수 A"></textarea><button class="btn" onclick="bulkP()">일괄 추가</button><div class="msg '+mtype+'">'+msg+'</div></div>'+
     '<div class="card wrap"><table><tr><th>현재순위</th><th>이름</th><th>등급</th><th>등록일</th><th></th></tr>'+C.order.map(function(pid,i){var p=P(pid);return '<tr><td><b>'+(i+1)+'위</b> <button class="btn sm" onclick="mvR('+pid+',-1)">▲</button> <button class="btn sm" onclick="mvR('+pid+',1)">▼</button></td><td class="l"><input value="'+esc(p.name)+'" style="width:100px" onchange="setN('+pid+',this.value)"></td><td><select style="width:60px" onchange="setG('+p.id+',this.value)">'+['S','A','B','C'].map(function(g){return '<option'+(g==p.grade?' selected':'')+'>'+g+'</option>'}).join('')+'</select></td><td>'+joinCell(p)+'</td><td><button class="btn sm d" onclick="delP('+p.id+')">삭제</button></td></tr>'}).join('')+'</table></div>'+
     gtab()+'<p class="mu">▲▼ 버튼은 현재 순위를 한 칸씩 바꿉니다. 변경 내역은 기록 탭에 남고 거기서 삭제할 수 있습니다. 등급을 바꾸면 전체 점수가 새 등급 기준으로 다시 계산됩니다. 추가 점수는 점수 추가 탭에서 입력합니다. 등록일이 비어 있으면 첫 경기일을 등록일로 씁니다.</p>'
@@ -180,7 +180,7 @@ function draw(){
   var d=document.getElementById('f_d');if(d)dt=d.value;
   document.getElementById('main').innerHTML=view();var gs=document.getElementById('gscr');if(gs)gs.scrollLeft=gs.scrollWidth
 }
-function go(t){tab=t;msg='';mtype='';irMsg='';draw()}
+function go(t){tab=t;msg='';mtype='';irMsg='';rlMsg='';draw()}
 function say(m,e){msg=m;mtype=e?'e':''}
 function addM(){
   var wv=document.getElementById('f_w').value,lv=document.getElementById('f_l').value,w=wv=='g'?0:+wv,l=lv=='g'?0:+lv,d=document.getElementById('f_d').value,f=+document.getElementById('f_f').value,sc=document.getElementById('f_s').value.trim();
@@ -300,6 +300,16 @@ function delSeason(d){S.seasons=S.seasons.filter(function(x){return x!=d});save(
 function gradeCard(r){var g={S:[0,0],A:[0,0],B:[0,0],C:[0,0]};Object.keys(r).forEach(function(o){var p=P(o);if(p&&g[p.grade]){g[p.grade][0]+=r[o].w;g[p.grade][1]+=r[o].l}});
   var rows=['S','A','B','C'].filter(function(k){return g[k][0]+g[k][1]>0}).map(function(k){var w=g[k][0],l=g[k][1];return '<tr><td>'+gt(k)+'</td><td>'+(w+l)+'</td><td class="w">'+w+'</td><td class="ls">'+l+'</td><td><b>'+Math.round(w/(w+l)*100)+'%</b></td></tr>'}).join('');
   if(!rows)return '';return '<div class="card wrap"><b>등급별 승률</b> <span class="mu">상대 등급 기준</span><table><tr><th>상대 등급</th><th>경기</th><th>승</th><th>패</th><th>승률</th></tr>'+rows+'</table></div>'}
+var rkSort={c:'rank',d:1};
+function rkHead(){var cols=[['rank','랭킹'],['grade','등급'],['name','이름'],['w','승'],['l','패'],['n','경기수'],['pct','%'],['pt','포인트']];
+  return '<tr>'+cols.map(function(c){var on=rkSort.c==c[0]&&!(c[0]=='rank'&&rkSort.d==1);return '<th data-c="'+c[0]+'" onclick="setRk(this.dataset.c)" style="cursor:pointer">'+c[1]+(on?'<span style="font-size:9px"> '+(rkSort.d>0?'▲':'▼')+'</span>':'')+'</th>'}).join('')+'</tr>'}
+function setRk(c){if(rkSort.c==c)rkSort.d=-rkSort.d;else{rkSort.c=c;rkSort.d=(c=='rank'||c=='grade'||c=='name')?1:-1}draw()}
+function rkList(C){var lim=S.rankLimit||41,GO={S:0,A:1,B:2,C:3},a=C.order.slice(0,lim).map(function(id,i){return {id:id,i:i}});
+  if(rkSort.c=='rank'&&rkSort.d==1)return a;
+  function v(x){var s=C.st[x.id],n=s.w+s.l;switch(rkSort.c){case 'rank':return x.i;case 'grade':return GO[P(x.id).grade];case 'name':return P(x.id).name;case 'w':return s.w;case 'l':return s.l;case 'n':return n;case 'pct':return n?s.w/n:-1;case 'pt':return s.pt}return 0}
+  a.sort(function(x,y){var p=v(x),q=v(y),c=typeof p=='string'?p.localeCompare(q,'ko'):p-q;return c*rkSort.d||x.i-y.i});return a}
+var rlMsg='';
+function setRL(){var v=parseInt(document.getElementById('rl_n').value);if(!(v>=1)){rlMsg='1 이상의 숫자를 입력하세요.';return draw()}S.rankLimit=v;rlMsg='랭킹표를 '+v+'위까지 표시합니다.';save();draw()}
 var trId=null,trMsg='',trErr=false,brDel=null;
 function brList(){return S.brs}
 function newBrId(){return S.nid++}
