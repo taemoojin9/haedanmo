@@ -289,7 +289,7 @@ function cap(id){var el=document.getElementById(id);if(!el)return;
     var table=el.querySelector('table');if(!table)throw new Error('no table');
     var rows=table.rows,titleEl=el.querySelector('div');
     var title=titleEl?titleEl.textContent.trim():'해단모 랭킹';
-    var W=Math.max(Math.min(el.clientWidth||360,820),320),pad=16,tw=W-pad*2;
+    var W=Math.max(Math.min(el.clientWidth||360,820),320),pad=8,tw=W-pad*2;
     var headH=26,rowH=22,titleH=30,H=titleH+headH+rowH*(rows.length-1)+pad;
     var cols=[],sum=0,i,j;
     for(j=0;j<rows[0].cells.length;j++){var cw=rows[0].cells[j].offsetWidth||40;cols.push(cw);sum+=cw}
