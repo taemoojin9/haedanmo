@@ -120,6 +120,26 @@ var AWARD_DEF=[
 '2026년 11월 제3회 해운대구 구민 개인전 우승 박장우, 황두진',
 '2026년 11월 제15회 창원특례시 가고파국화축제기념 전국동호인 테니스대회 마스터스부 3위 이홍석'
 ].join('\n');
+var AWARD_2025=[
+'',
+'<2025년 개인성적>',
+'2025년 3월 29일 제15회 위단테오픈 남자단식 신인그룹 공동 3위 이건호',
+'2025년 4월 6일 NEW하양오픈 단식대회 우승 이동훈',
+'2025년 4월 6일 제6회 마산가든플라워배 창원오픈 남자단식 준우승 김경준',
+'2025년 4월 20일 2025 부산오픈 국제챌린저추어 공식 전국테린이 대회 공동 3위 이동훈',
+'2025년 5월 18일 제12회 TU CUP 지역신인부 공동 3위 송성영',
+'2025년 6월 1일 제11회 하양오픈 지역신인부 우승 송성영',
+'2025년 6월 3일 제10회 히든비오픈 지역신인부 공동 3위 김영근',
+'2025년 6월 28일 제1회 부산광역시 동호인 테니스대회 페스티벌 복식 신인부 준우승 이건호, 정희석',
+'2025년 7월 5일 제23회 위단테오픈 KASTA 신인그룹 우승 정희석',
+'2025년 9월 6일 제7회 국어는 송화진배 창원오픈 남자단식 우승 송성영',
+'2025년 9월 6일 제9회 김천전국동호인 테니스대회 남자오픈부 준우승 이홍석',
+'2025년 9월 27일 제27회 위단테오픈 KASTA 단식 4그룹 우승 김병식',
+'2025년 11월 15일 제20회 롯데스포츠반딧불배 테니스대회 전국신인부 공동 3위 황두진',
+'2025년 11월 23일 제4회 경상국립대 총장배 테니스 단식대회 공동 3위 황두진',
+'2025년 11월 23일 제14회 김해시장배 전국동호인테니스대회 전국신인부 공동 3위 김병식, 정희석',
+'2025년 포인트 레이스 1위 황두진, 2위 이건호, 3위 김병식'
+].join('\n');
 var awardEdit=false;
 function saveAward(){if(!canW)return;var t=document.getElementById('award_t').value.trim();if(!t){say('입상 내용이 비어 있습니다.',1);return draw()}S.awards=t;awardEdit=false;save();say('입상 저장 완료');draw()}
 var ruleEdit=false;
@@ -180,7 +200,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
     '</div>'+sel
   }
   if(tab=='award'){
-    var at=S.awards||AWARD_DEF;
+    var at=S.awards||AWARD_DEF;if(at.indexOf('2025년 개인성적')<0)at+=AWARD_2025;
     if(awardEdit&&canW){
       h='<div class="card"><b>입상 수정</b><div class="mu" style="margin:2px 0 6px">&lt;제목&gt;처럼 꺾쇠로 감싼 줄은 굵은 제목으로 표시됩니다. 줄바꿈은 그대로 반영됩니다.</div><textarea id="award_t" style="min-height:420px">'+esc(at)+'</textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="saveAward()">저장</button><button class="btn sm" onclick="awardEdit=false;draw()">취소</button></div><div class="msg '+mtype+'">'+msg+'</div></div>'
     }else{
