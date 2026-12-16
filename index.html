@@ -177,7 +177,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
     var sel='<div class="card"><label>기준일 (과거 랭킹 조회)</label><select onchange="rankAsOf=this.value||null;draw()"><option value="">최신 (현재)</option>'+dopts(rankAsOf,allDates())+'</select><div style="margin-top:8px"><button class="btn sm" data-t="capA" onclick="cap(this.dataset.t)">📷 화면 캡쳐</button></div></div>';h='<div id="capA" style="background:var(--bg);padding:0"><div style="font-weight:700;margin:0 2px 6px">🎾 해단모 랭킹 · '+(rankAsOf||(C.dates.length?C.dates[C.dates.length-1]:td()))+' 기준</div><div class="card wrap rkc"><table class="rk">'+rkHead()+
     rkList(C).map(function(x){var id=x.id,i=x.i,p=P(id),s=C.st[id],n=s.w+s.l,pr=1+C.order.filter(function(o){return C.st[o].pt>s.pt}).length;
       return '<tr><td'+rkTd(C,id,i)+'>'+rkCell(C,id,i)+'</td><td>'+gt(p.grade)+'</td><td class="l">'+esc(dn(p.name))+'</td><td>'+(n||C.reset?s.w:'')+'</td><td>'+(n||C.reset?s.l:'')+'</td><td>'+(n||C.reset?n:'')+'</td><td>'+(n?Math.round(s.w/n*100)+'%':C.reset?'0%':'')+'</td><td>'+(n||s.pt||C.reset?s.pt:'')+'</td></tr>'}).join('')+'</table></div>'+
-    '</div>'+sel+offList()
+    '</div>'+sel
   }
   if(tab=='award'){
     var at=S.awards||AWARD_DEF;
@@ -220,10 +220,10 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
     h+='</div>'
   }
   if(tab=='h2h'){
-    h='<div class="card"><label>선수</label><select onchange="h2p=this.value;h2o=null;draw()">'+optsAll(C.order,h2p)+gopts(h2p)+'</select></div>';
+    h='<div class="card"><label>선수</label><select onchange="h2p=this.value;h2o=null;draw()">'+opts(C.order,h2p)+'</select></div>';
     if(h2p&&P(h2p)){
       var r={};sorted().forEach(function(m){var o=m.w==h2p?m.l:m.l==h2p?m.w:null;if(!o)return;r[o]=r[o]||{w:0,l:0};if(m.w==h2p)r[o].w++;else r[o].l++});
-      var ks=Object.keys(r).sort(function(a,b){function gk(id){var p=P(id);return p.guest?3:p.status=='탈회'?2:p.status=='휴회'?1:0}return gk(a)-gk(b)||C.order.indexOf(+a)-C.order.indexOf(+b)}),tw=0,tl=0;ks.forEach(function(o){tw+=r[o].w;tl+=r[o].l});
+      var ks=Object.keys(r).filter(function(o){var p=P(o);return p&&!p.guest&&!isOff(p)}).sort(function(a,b){return C.order.indexOf(+a)-C.order.indexOf(+b)}),tw=0,tl=0;ks.forEach(function(o){tw+=r[o].w;tl+=r[o].l});
       h+='<div class="card wrap"><table><tr><th>상대</th><th>등급</th><th>승</th><th>패</th><th>승률</th></tr>'+(ks.length?ks.map(function(o){return '<tr class="cl" onclick="h2o='+o+';draw()"><td class="l">'+pn(o)+'</td><td>'+gt(P(o).grade)+'</td><td class="w">'+r[o].w+'</td><td class="ls">'+r[o].l+'</td><td>'+Math.round(r[o].w/(r[o].w+r[o].l)*100)+'%</td></tr>'}).join(''):'<tr><td colspan="5" class="mu">경기 기록이 없습니다.</td></tr>')+(ks.length?'<tr style="font-weight:700"><td class="l">전체</td><td></td><td class="w">'+tw+'</td><td class="ls">'+tl+'</td><td>'+Math.round(tw/(tw+tl)*100)+'%</td></tr><tr><td colspan="5" class="mu" style="text-align:right">'+(tw+tl)+'경기 · 승률 '+Math.round(tw/(tw+tl)*100)+'%</td></tr>':'')+'</table></div>';h+=gradeCard(r);
       if(h2o&&P(h2o)){h+='<div class="card"><b>'+pn(h2p)+' vs '+pn(h2o)+'</b> <span class="mu">(현재 '+rk(C,h2p)+' · '+rk(C,h2o)+')</span>';
         sorted().filter(function(m){return(m.w==h2p&&m.l==h2o)||(m.w==h2o&&m.l==h2p)}).forEach(function(m){h+='<div class="m"><span class="mu">'+m.date+'</span><span class="p">'+(m.w==h2p?'<span class="w">승</span>':'<span class="ls">패</span>')+' <span class="mu">'+m.fmt+'게임'+(m.score?' · '+esc(m.score):'')+'</span></span>'+(C.promo[m.id]?'<div class="pro">'+esc(C.promo[m.id])+'</div>':'')+'</div>'});h+='</div>'}
