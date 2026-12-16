@@ -1,0 +1,62 @@
+{
+ "updatedAt": "2026-12-16T22:25:42",
+ "tournaments": [
+  {
+   "title": "진영서울치과배",
+   "date": "2026-12-27",
+   "group": "신인그룹",
+   "city": "진영",
+   "distanceKm": 55,
+   "url": "https://m.cafe.daum.net/singlestennis/WbwI/2",
+   "applyEnd": "2026-12-23",
+   "applicants": [
+    "이규창",
+    "박대영",
+    "김민석",
+    "이건호",
+    "홍연택",
+    "손중환"
+   ],
+   "applicantsKnown": true,
+   "source": "단식테니스매니아 신청게시판"
+  },
+  {
+   "title": "위단테 남자단식 4그룹",
+   "date": "2027-01-17",
+   "group": "4그룹",
+   "city": "대구",
+   "distanceKm": 115,
+   "venue": "경북대학교",
+   "url": "https://www.wedante.com/",
+   "applyEnd": null,
+   "applicants": [],
+   "applicantsKnown": false,
+   "source": "위단테"
+  },
+  {
+   "title": "수성투제이배 남자단식신인그룹",
+   "date": "2027-01-23",
+   "group": "신인그룹",
+   "city": "대구",
+   "distanceKm": 115,
+   "url": "https://cafe.daum.net/_c21_/bbs_read?grpid=JrUJ&fldid=8nAS&contentval=000Qvzzzzzzzzzzzzzzzzzzzzzzzzz&datanum=1669&regdt=20261202113554",
+   "applyEnd": null,
+   "applicants": [],
+   "applicantsKnown": false,
+   "source": "단식테니스매니아 요강"
+  },
+  {
+   "title": "위단테 남자단식 루키그룹",
+   "date": "2027-02-13",
+   "group": "루키그룹",
+   "city": "대구",
+   "distanceKm": 115,
+   "venue": "경북대학교",
+   "url": "https://www.wedante.com/",
+   "applyEnd": null,
+   "applicants": [],
+   "applicantsKnown": false,
+   "source": "위단테"
+  }
+ ]
+}

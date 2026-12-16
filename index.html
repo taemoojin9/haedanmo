@@ -79,7 +79,7 @@ textarea{min-height:200px;font-family:ui-monospace,monospace;font-size:12px}
 <header><h1>🎾 해단모 <small id="st" style="font-size:12px;color:var(--mu);font-weight:400"></small> <span id="au" style="margin-left:6px"></span></h1><div id="bn"></div><nav id="nav"></nav></header>
 <main id="main"></main>
 <script>
-var KEY='tennis-rank-v1',BASE={S:5,A:4,B:3,C:2},TABS=[['intro','소개'],['award','입상'],['rank','랭킹'],['rule','규정'],['imp','입력'],['adj','점수 추가'],['log','기록'],['per','개인기록'],['h2h','상대전적'],['trn','대진표'],['abs','월별 미참가'],['pl','선수등록'],['bk','백업']];
+var KEY='tennis-rank-v1',BASE={S:5,A:4,B:3,C:2},TABS=[['intro','소개'],['sihap','시합날'],['award','입상'],['rank','랭킹'],['rule','규정'],['imp','입력'],['adj','점수 추가'],['log','기록'],['per','개인기록'],['h2h','상대전적'],['trn','대진표'],['abs','월별 미참가'],['pl','선수등록'],['bk','백업']];
 var SEED='박승태S 이홍석S 김병식S 황두진S 강민철A 김경준A 송기정S 최재용B 정희석S 이건호A 박장우A 손중환B 박동재B 김영근A 신성현B 윤기진A 신민식B 이남식B 김형준B 김진B 배종원B 김민석B 송성영A 현성욱B 이규창B 박대영A 최경석B 강민석B 정성범B 홍연택B 정석호B 윤병우B 박재현C 김지윤C 강경원C 박정민C 최현준B'.split(' ');
 var S,tab='intro',msg='',mtype='',h2p=null,h2o=null,today=new Date(),dt=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
 var RULE_DEF=[
@@ -187,6 +187,32 @@ function calc(asOf){var ev0=asOf||td(),cut=(S.seasons||[SEASON]).filter(function
 function optsAll(order,sel){var ao=order.filter(function(id){return !isOff(P(id))}),so=ao.concat(order.filter(function(id){return P(id).status=='휴회'}),order.filter(function(id){return P(id).status=='탈회'}));return '<option value="">선택</option>'+so.map(function(id){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(isOff(p)?p.status+' ':(ao.indexOf(id)+1)+'위 ')+esc(dn(p.name))+' ('+p.grade+')</option>'}).join('')} function opts(order,sel){var ao=order.filter(function(id){return !isOff(P(id))});return '<option value="">선택</option>'+ao.map(function(id,i){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(i+1)+'위 '+esc(dn(p.name))+' ('+p.grade+')</option>'}).join('')}
 function offList(){var off=S.players.filter(function(p){return !p.guest&&isOff(p)});if(!off.length)return '';
   return '<div class="card wrap"><b>휴회·탈회 회원</b> <span class="mu">랭킹 없음 · 복귀하면 최하위부터 다시 시작합니다</span><table><tr><th>이름</th><th>등급</th><th>상태</th></tr>'+off.map(function(p){return '<tr><td class="l">'+esc(dn(p.name))+'</td><td>'+gt(p.grade)+'</td><td>'+esc(p.status)+'</td></tr>'}).join('')+'</table></div>'}
+
+var sihapData=null,sihapLoading=false;
+function loadSihap(){if(sihapData||sihapLoading)return;sihapLoading=true;
+  fetch('singles.json?t='+Date.now()).then(function(r){return r.json()}).then(function(d){sihapData=d;draw()}).catch(function(){sihapData={tournaments:[]};draw()})}
+function sihapView(){
+  if(!sihapData){loadSihap();return '<div class="card mu">대회 목록 불러오는 중…</div>'}
+  var ts=(sihapData.tournaments||[]).filter(function(t){return t.date>=dt});
+  var h='<div class="card"><b>🎾 시합날</b> <span class="mu">부산에서 150km 이내 · 남자단식 신인/루키/3/4그룹</span></div>';
+  if(!ts.length)return h+'<div class="card mu">예정된 대회가 없습니다.</div>';
+  var wd=['일','월','화','수','목','금','토'];
+  ts.forEach(function(t){
+    var d=new Date(t.date+'T00:00:00'),dd=Math.round((d-new Date(dt+'T00:00:00'))/864e5);
+    var dday=dd==0?'오늘':'D-'+dd;
+    h+='<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(t.title)+'</b><span style="color:#d6006d;font-weight:700;white-space:nowrap">'+dday+'</span></div>'
+      +'<div class="mu">'+t.date.slice(5).replace('-','/')+'('+wd[d.getDay()]+') · '+esc(t.group)+(t.city?' · '+esc(t.city):'')+(t.distanceKm?' · 약 '+t.distanceKm+'km':'')+(t.venue?' · '+esc(t.venue):'')+'</div>'
+      +(t.applyEnd?'<div class="mu">접수 마감 '+t.applyEnd.slice(5).replace('-','/')+'</div>':'')
+      +'<div style="margin-top:6px">'+(t.applicants&&t.applicants.length
+          ? '신청 회원: <b>'+t.applicants.map(esc).join(', ')+'</b>'
+          : (t.applicantsKnown===false?'<span class="mu">신청 명단 확인 불가</span>':'<span class="mu">신청 회원 없음</span>'))
+      +'</div>'
+      +(t.url?'<div style="margin-top:6px"><a href="'+esc(t.url)+'" target="_blank" rel="noopener">대회 공고 보기</a></div>':'')
+      +'</div>';
+  });
+  return h+'<p class="mu">매일 아침 단식테니스매니아·위단테에서 자동 수집합니다. 신청 회원은 신청 명단에서 해단모 회원 이름을 찾은 것입니다.</p>';
+}
+
 function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오는 중…</div>';
   var C=ready?calc(tab=='rank'?rankAsOf:null):null,h='';
   if(tab=='intro'){
@@ -205,6 +231,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
     +'<p style="margin:0"><a class="band" href="https://www.band.us/band/66509994" target="_blank" rel="noopener">해단모 밴드 바로가기</a></p>'
     +'</div>'
   }
+  if(tab=='sihap'){h=sihapView()}
   if(tab=='rank'){
     var sel='<div class="card"><label>기준일 (과거 랭킹 조회)</label><select onchange="rankAsOf=this.value||null;draw()"><option value="">최신 (현재)</option>'+dopts(rankAsOf,allDates())+'</select><div style="margin-top:8px"><button class="btn sm" data-t="capA" onclick="cap(this.dataset.t)">📷 화면 캡쳐</button></div></div>';h='<div id="capA" style="background:var(--bg);padding:0"><div style="font-weight:700;margin:0 2px 6px">🎾 해단모 랭킹 · '+(rankAsOf||(C.dates.length?C.dates[C.dates.length-1]:td()))+' 기준</div><div class="card wrap rkc"><table class="rk">'+rkHead()+
     rkList(C).map(function(x){var id=x.id,i=x.i,p=P(id),s=C.st[id],n=s.w+s.l,pr=1+C.order.filter(function(o){return C.st[o].pt>s.pt}).length;
@@ -319,7 +346,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
   return h
 }
 function draw(){
-  var RO=['intro','award','rank','rule','log','h2h','per','trn'];if(!canW&&RO.indexOf(tab)<0)tab='intro';
+  var RO=['intro','sihap','award','rank','rule','log','h2h','per','trn'];if(!canW&&RO.indexOf(tab)<0)tab='intro';
   document.getElementById('nav').innerHTML=TABS.filter(function(t){return canW||RO.indexOf(t[0])>=0}).map(function(t){return '<button class="'+(t[0]==tab?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
   var d=document.getElementById('f_d');if(d)dt=d.value;
   document.getElementById('main').innerHTML=view();var gs=document.getElementById('gscr');if(gs)gs.scrollLeft=gs.scrollWidth
