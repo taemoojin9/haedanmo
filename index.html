@@ -138,7 +138,7 @@ function calc(asOf){var ev0=asOf||td(),cut=(S.seasons||[SEASON]).filter(function
   });
   if(cur!==null)snap[cur]=order.slice();Object.keys(streak).forEach(function(k){var q=streak[k];if(!q)return;var a=k.split('-').map(Number),lo2=a[0]==q.w?a[1]:a[0],iw2=order.indexOf(q.w),il2=order.indexOf(lo2);if(il2>=0&&iw2>il2&&info[q.mid])info[q.mid].pd=1});var ds=Object.keys(snap).sort(),prev=ds.length>1?snap[ds[ds.length-2]]:(ds.length==1?init:null);return{order:order,st:st,promo:promo,info:info,snap:snap,dates:ds,init:init,prev:prev,proL:proL,reset:!!cut}
 }
-function opts(order,sel){var ao=order.filter(function(id){return !isOff(P(id))});return '<option value="">선택</option>'+ao.map(function(id,i){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(i+1)+'위 '+esc(dn(p.name))+preMark(p.name)+' ('+p.grade+')</option>'}).join('')}
+function optsAll(order,sel){var ao=order.filter(function(id){return !isOff(P(id))});return '<option value="">선택</option>'+order.map(function(id){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(isOff(p)?p.status+' ':(ao.indexOf(id)+1)+'위 ')+esc(dn(p.name))+preMark(p.name)+' ('+p.grade+')</option>'}).join('')} function opts(order,sel){var ao=order.filter(function(id){return !isOff(P(id))});return '<option value="">선택</option>'+ao.map(function(id,i){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(i+1)+'위 '+esc(dn(p.name))+preMark(p.name)+' ('+p.grade+')</option>'}).join('')}
 function offList(){var off=S.players.filter(function(p){return !p.guest&&isOff(p)});if(!off.length)return '';
   return '<div class="card wrap"><b>휴회·탈회 회원</b> <span class="mu">랭킹 없음 · 복귀하면 최하위부터 다시 시작합니다</span><table><tr><th>이름</th><th>등급</th><th>상태</th></tr>'+off.map(function(p){return '<tr><td class="l">'+esc(dn(p.name))+'</td><td>'+gt(p.grade)+'</td><td>'+esc(p.status)+'</td></tr>'}).join('')+'</table></div>'}
 function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오는 중…</div>';
@@ -194,7 +194,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
     h+='</div>'
   }
   if(tab=='h2h'){
-    h='<div class="card"><label>선수</label><select onchange="h2p=this.value;h2o=null;draw()">'+opts(C.order,h2p)+gopts(h2p)+'</select></div>';
+    h='<div class="card"><label>선수</label><select onchange="h2p=this.value;h2o=null;draw()">'+optsAll(C.order,h2p)+gopts(h2p)+'</select></div>';
     if(h2p&&P(h2p)){
       var r={};sorted().forEach(function(m){var o=m.w==h2p?m.l:m.l==h2p?m.w:null;if(!o)return;r[o]=r[o]||{w:0,l:0};if(m.w==h2p)r[o].w++;else r[o].l++});
       var ks=Object.keys(r),tw=0,tl=0;ks.forEach(function(o){tw+=r[o].w;tl+=r[o].l});
@@ -223,7 +223,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
   }
   if(tab=='per'){
     var pp=perP&&P(perP)?+perP:0;
-    h='<div class="card"><label>선수</label><select onchange="perP=this.value||null;draw()">'+opts(C.order,perP)+gopts(perP)+'</select></div>';
+    h='<div class="card"><label>선수</label><select onchange="perP=this.value||null;draw()">'+optsAll(C.order,perP)+gopts(perP)+'</select></div>';
     if(pp){var s=C.st[pp],ri=C.order.indexOf(pp),pm=sorted().filter(function(m){return m.w==pp||m.l==pp}).reverse(),low=0,lowP=0,up=0,upP=0,rows='';
       pm.forEach(function(m){var won=m.w==pp,f=C.info[m.id]||{},me=won?f.rw:f.rl,op=won?f.rl:f.rw,oid=won?m.l:m.w,lw=!won&&(f.pr||f.pd),gw=won&&(f.pr||f.pd);if(lw){if(f.pr)low++;else lowP++}if(gw){if(f.pr)up++;else upP++}
         rows+='<tr'+(lw?' style="color:var(--S);font-weight:700"':gw?' style="color:var(--ac);font-weight:700"':'')+'><td>'+m.date+'</td><td class="l">'+pn(oid)+(op>0?' <span class="mu">('+op+'위)</span>':'')+'</td><td>'+(won?'승':'패')+(lw?(f.pr?' ⚠ 순위 변동':' ⚠ 1패'):gw?(f.pr?' ▲ 순위 상승':' 1승'):'')+'</td><td>'+esc(m.score||'')+'</td><td>+'+(won?f.pw:f.pl)+'</td></tr>'});
@@ -515,8 +515,11 @@ function delP(id){var has=S.matches.some(function(m){return m.w==id||m.l==id});
   S.adj=S.adj.filter(function(a){return a.p!=id});S.moves=S.moves.filter(function(v){return v.p!=id});S.players=S.players.filter(function(p){return p.id!=id});save();draw()}
 function restoreBk(o){if(o.brackets&&o.brackets.length){BR=o.brackets;if(canW)o.brackets.forEach(function(b){brWrite(b)})}return o.state}
 function shareBk(){var name='haedanmo-backup-'+td()+'.json',f=new File([JSON.stringify({state:S,brackets:BR})],name,{type:'application/json'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'해단모 백업 '+td()}).catch(function(){})}
-  else{say('이 기기에서는 공유로 보낼 수 없어 파일로 내려받습니다.',1);dlBk()}}
+  function fallback(){dlBk();say('공유로 보낼 수 없어 백업 파일을 내려받았습니다. 메일에 첨부해 보내세요.',1);draw();
+    setTimeout(function(){location.href='mailto:taemoojin9@gmail.com?subject='+encodeURIComponent('해단모 백업 '+td())+'&body='+encodeURIComponent('첨부 파일: '+name)},600)}
+  if(navigator.canShare&&navigator.canShare({files:[f]})){
+    navigator.share({files:[f],title:'해단모 백업 '+td()}).catch(function(e){if(!e||e.name!='AbortError')fallback()})
+  }else fallback()}
 function dlBk(){var blob=new Blob([JSON.stringify({state:S,brackets:BR})],{type:'application/json'}),a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download='haedanmo-backup-'+td()+'.json';document.body.appendChild(a);a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);say('백업 파일을 내려받았습니다. 파일 앱에서 iCloud Drive로 옮겨 보관하세요.');draw()}
