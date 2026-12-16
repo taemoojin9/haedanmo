@@ -1,0 +1,170 @@
+{
+  "updatedAt": "2026-12-16T21:59:13.738348+09:00",
+  "sources": [
+    {
+      "name": "KATO",
+      "status": "ok",
+      "count": 0,
+      "note": "전체 281개 대회 중 과거 278개 제외, 미래 3개, 150km 초과 3개 제외"
+    },
+    {
+      "name": "KATA",
+      "status": "ok",
+      "count": 0,
+      "note": "ikata.org 접속 불가, 공식 사이트 kata-tennis.com JSON-LD 사용. 목록 30건(7개 대회) 중 과거 7개 제외, 미래 0개"
+    },
+    {
+      "name": "KTA",
+      "status": "ok",
+      "count": 1,
+      "note": "KTA 통합시스템 생활체육 목록 JSON, 미래 1개"
+    },
+    {
+      "name": "부산오픈",
+      "status": "ok",
+      "count": 1,
+      "note": "대회공지보기 게시판 38건 확인, 미래 1개"
+    },
+    {
+      "name": "단식테니스매니아",
+      "status": "ok",
+      "count": 3,
+      "note": "공개 카페 홈의 '단식대회 요강 및 일정' 최신글 6건 중 날짜 확인·미래 5개 (게시판 전체 목록은 회원 전용이라 홈 미리보기만 사용, 본문 요강은 이미지라 참가자격 문구는 확인 불가), 150km 초과 2개 제외"
+    },
+    {
+      "name": "테니스타운",
+      "status": "blocked",
+      "count": 0,
+      "note": "웹사이트는 COMING SOON 안내 페이지뿐이라 대회 목록을 가져올 수 없음. 대회 신청·목록은 앱 전용으로 보임. KTA 생활체육 대회는 KTA 출처로 수집됨"
+    }
+  ],
+  "tournaments": [
+    {
+      "id": "kta-202600254",
+      "source": "KTA",
+      "title": "2026 공룡나라고성군수배 전국동호인테니스대회",
+      "startDate": "2026-12-18",
+      "endDate": "2026-12-20",
+      "city": "고성",
+      "venue": "경남 고성군 스포츠파크 테니스장 외 보조구장",
+      "distanceKm": 110,
+      "withinRange": true,
+      "applyStart": "2026-11-02",
+      "applyEnd": "2026-12-19",
+      "url": "https://join.kortennis.or.kr/sportsForAll/sportsForAllRellyInfo.do?cmptEvntCd=202600254&dtlSt=Tab1",
+      "divisions": [
+        {
+          "name": "개나리부",
+          "restriction": "개나리부는 이미 신청한 대회라도 우승자(타 단체 포함)는 참가할 수 없다 (KTA 공통 출전규정)"
+        },
+        {
+          "name": "챌린저부",
+          "restriction": null
+        },
+        {
+          "name": "국화부",
+          "restriction": null
+        },
+        {
+          "name": "지도자부",
+          "restriction": null
+        },
+        {
+          "name": "마스터즈부",
+          "restriction": null
+        }
+      ],
+      "restrictions": [
+        "개나리부우승자출전금지"
+      ]
+    },
+    {
+      "id": "dante-1666",
+      "source": "단식테니스매니아",
+      "title": "제11회 헥사컵 남자단식 3그룹 (36드로) 요강",
+      "startDate": "2026-12-19",
+      "endDate": "2026-12-19",
+      "city": null,
+      "venue": null,
+      "distanceKm": null,
+      "withinRange": null,
+      "applyStart": null,
+      "applyEnd": null,
+      "url": "https://cafe.daum.net/_c21_/bbs_read?grpid=JrUJ&fldid=8nAS&contentval=000Qszzzzzzzzzzzzzzzzzzzzzzzzz&datanum=1666&regdt=20261114140545",
+      "divisions": [
+        {
+          "name": "남자단식 3그룹",
+          "restriction": null
+        }
+      ],
+      "restrictions": []
+    },
+    {
+      "id": "busanopen-10211",
+      "source": "부산오픈",
+      "title": "제41회 ATRC 회장배 혼합복식 Dong-A sports 영.호남 테니스대회",
+      "startDate": "2026-12-19",
+      "endDate": "2026-12-19",
+      "city": "창원",
+      "venue": "창원시립테니스장",
+      "distanceKm": 70,
+      "withinRange": true,
+      "applyStart": null,
+      "applyEnd": null,
+      "url": "http://busanopen.org/Include/Club_Main.php?var=Board&ID=owner2&Category=03&Mode=View&Num=10211&start=0",
+      "divisions": [
+        {
+          "name": "혼합복식부",
+          "restriction": "만 20세 이상 영·호남 거주 동호인 남자 3, 4회 우승자, 동호인 지도자 비우승자, 외국인 참가자 + 개나리부 비입상자 남자 2회 우승자 + 개나리부 입상자 남자 1회 우승자, 베테랑 2회 우승자 + 국화부 비우승자 남자 비우승자, 베테랑 1회 우승자 + 국화부 1~2회 우승자 남자 비입상자, 베테랑 입상자 + 국화부 3~4회 우승자 공통사항 우승자란 전국 랭킹, 비랭킹 대회 적용 / 남자신인부, 혼합복식 (남,여) 단식 4그룹 (남) 우승 횟수도 포함 선수 출신, 동호인 지도자(우승자), 슈퍼급(남,여) 출전 불가 동호인 지도자(비우승자) 만45세 이상 출전 가능 혼합복식 전국대회 입상자 및 지역대회 우승자 분리출전 지역대회 우승자는 전국대회 입상자 자격 적용 (구장배 제외) 우승년도 2005년 입상년도는 2015년부터 적용 만60세(남) 만55세(여)이상 슈퍼급 출전가능(4회 우승자 적용)"
+        }
+      ],
+      "restrictions": [
+        "선수출신출전금지",
+        "슈퍼급출전금지",
+        "지도자우승자출전금지"
+      ]
+    },
+    {
+      "id": "dante-1667",
+      "source": "단식테니스매니아",
+      "title": "제12회 헥사컵 남자단식 신인그룹 (32드로) 요강",
+      "startDate": "2026-12-20",
+      "endDate": "2026-12-20",
+      "city": null,
+      "venue": null,
+      "distanceKm": null,
+      "withinRange": null,
+      "applyStart": null,
+      "applyEnd": null,
+      "url": "https://cafe.daum.net/_c21_/bbs_read?grpid=JrUJ&fldid=8nAS&contentval=000Qtzzzzzzzzzzzzzzzzzzzzzzzzz&datanum=1667&regdt=20261114140619",
+      "divisions": [
+        {
+          "name": "남자단식 신인그룹",
+          "restriction": null
+        }
+      ],
+      "restrictions": []
+    },
+    {
+      "id": "dante-1669",
+      "source": "단식테니스매니아",
+      "title": "수성투제이배 남자단식신인그룹요강",
+      "startDate": "2027-01-23",
+      "endDate": "2027-01-23",
+      "city": "대구",
+      "venue": null,
+      "distanceKm": 115,
+      "withinRange": true,
+      "applyStart": null,
+      "applyEnd": null,
+      "url": "https://cafe.daum.net/_c21_/bbs_read?grpid=JrUJ&fldid=8nAS&contentval=000Qvzzzzzzzzzzzzzzzzzzzzzzzzz&datanum=1669&regdt=20261202113554",
+      "divisions": [
+        {
+          "name": "남자단식 신인그룹",
+          "restriction": null
+        }
+      ],
+      "restrictions": []
+    }
+  ]
+}
