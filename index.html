@@ -64,6 +64,34 @@ textarea{min-height:200px;font-family:ui-monospace,monospace;font-size:12px}
 var KEY='tennis-rank-v1',BASE={S:5,A:4,B:3,C:2},TABS=[['rank','랭킹'],['rule','규정'],['imp','입력'],['log','기록'],['trn','대진표'],['adj','점수 추가'],['h2h','상대전적'],['per','개인기록'],['abs','월별 미참가'],['pl','선수등록'],['bk','백업']];
 var SEED='박승태S 이홍석S 김병식S 황두진S 강민철A 김경준A 송기정S 최재용B 정희석S 이건호A 박장우A 손중환B 박동재B 김영근A 신성현B 윤기진A 신민식B 이남식B 김형준B 김진B 배종원B 김민석B 송성영A 현성욱B 이규창B 박대영A 최경석B 강민석B 정성범B 홍연택B 정석호B 윤병우B 박재현C 김지윤C 강경원C 박정민C 최현준B'.split(' ');
 var S,tab='rank',msg='',mtype='',h2p=null,h2o=null,today=new Date(),dt=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+var RULE_DEF=[
+'<승급 기준>',
+'S급: 단식 3, 4그룹, 복식 오픈부 입상 또는 월례대회 우승',
+'A급: 단식 신인그룹, 복식 신인부 입상 또는 월례대회 준우승',
+'B급: B급 회원 2회 이상 승리',
+'<랭킹 상승>',
+'하위 랭커가 상위 랭커를 2회 연속 승리하면 상위 랭커의 순위에 오른다.',
+'순위가 바뀌고 나면 상대 전적은 초기화된다.',
+'-A 1위, B 2위, C 3위 -------> C가 B를 2회 연속 승리하면',
+'-A 1위, C 2위, B 3위 -------> B가 A를 2승 하면',
+'-B 1위, A 2위, C 3위 -------> C는 B를 다시 2회 연속 승리해야 랭킹 변동',
+'-C 1위, B 2위, A 3위',
+'<랭킹 하강>',
+'전월 의무출석 1회 미충족시 익월 1일 1계단 하강한다.',
+'<게임 포인트>',
+'승리: S급 5점, A급 4점, B급 3점, C급 2점',
+'패배: 1점',
+'-4게임 기준',
+'-6게임은 1점 추가 지급',
+'<특별 포인트>',
+'월례대회 우승 10점, 준우승 5점, 패자조 우승 2점',
+'단식대회 우승 100점, 준우승 50점, 3위 30점, 참가 10점',
+'복식대회 우승 50점, 준우승 25점, 3위 15점, 참가 10점',
+'클럽대회 출전 100점(해단모), 50점(다른 클럽)',
+'클럽대회 응원 100점(전일), 50점(기타)'
+].join('\n');
+var ruleEdit=false;
+function saveRule(){if(!canW)return;var t=document.getElementById('rule_t').value.trim();if(!t){say('규정 내용이 비어 있습니다.',1);return draw()}S.rule=t;ruleEdit=false;save();say('규정 저장 완료');draw()}
 function seed(){var i=0;return{nid:100,adj:[],moves:[],players:SEED.map(function(s){return{id:++i,name:s.slice(0,-1),grade:s.slice(-1)}}),matches:[]}}
 function evs(){return S.matches.concat(S.moves.map(function(v){return{id:v.id,date:v.date,mv:1,p:v.p,to:v.to,memo:v.memo}})).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id})}
 function fix(){S.adj=S.adj||[];S.moves=S.moves||[];S.seasons=S.seasons||[SEASON];S.brs=S.brs||[];S.rankLimit=S.rankLimit||41;S.players.forEach(function(p){if(p.bonus){S.adj.push({id:S.nid++,date:dt,p:p.id,pts:p.bonus,memo:'기존 추가점수'})}delete p.bonus})}
@@ -102,32 +130,16 @@ function view(){if(!ready)return '<div class="card mu">불러오는 중…</div>
     '</div>'+sel
   }
   if(tab=='rule'){
-    var sec=function(t){return '<div style="font-weight:700;margin:16px 0 4px">'+t+'</div>'};
-    h='<div class="card" style="line-height:1.7"><div style="font-size:17px;font-weight:800">해단모 랭킹 및 포인트 규정</div>'+
-    sec('&lt;승급 기준&gt;')+
-    'S급: 단식 3, 4그룹, 복식 오픈부 입상 또는 월례대회 우승<br>'+
-    'A급: 단식 신인그룹, 복식 신인부 입상 또는 월례대회 준우승<br>'+
-    'B급: B급 회원 2회 이상 승리'+
-    sec('&lt;랭킹 상승&gt;')+
-    '하위 랭커가 상위 랭커를 2회 연속 승리하면 상위 랭커의 순위에 오른다.<br>'+
-    '순위가 바뀌고 나면 상대 전적은 초기화된다.<br>'+
-    '-A 1위, B 2위, C 3위 -------&gt; C가 B를 2회 연속 승리하면<br>'+
-    '-A 1위, C 2위, B 3위 -------&gt; B가 A를 2승 하면<br>'+
-    '-B 1위, A 2위, C 3위 -------&gt; C는 B를 다시 2회 연속 승리해야 랭킹 변동<br>'+
-    '-C 1위, B 2위, A 3위'+
-    sec('&lt;랭킹 하강&gt;')+
-    '전월 의무출석 1회 미충족시 익월 1일 1계단 하강한다.'+
-    sec('&lt;게임 포인트&gt;')+
-    '승리: S급 5점, A급 4점, B급 3점, C급 2점<br>'+
-    '패배: 1점<br>'+
-    '-4게임 기준<br>'+
-    '-6게임은 1점 추가 지급'+
-    sec('&lt;특별 포인트&gt;')+
-    '월례대회 우승 10점, 준우승 5점, 패자조 우승 2점<br>'+
-    '단식대회 우승 100점, 준우승 50점, 3위 30점, 참가 10점<br>'+
-    '복식대회 우승 50점, 준우승 25점, 3위 15점, 참가 10점<br>'+
-    '클럽대회 출전 100점(해단모), 50점(다른 클럽)<br>'+
-    '클럽대회 응원 100점(전일), 50점(기타)</div>'
+    var rt=S.rule||RULE_DEF;
+    if(ruleEdit&&canW){
+      h='<div class="card"><b>규정 수정</b><div class="mu" style="margin:2px 0 6px">&lt;제목&gt;처럼 꺾쇠로 감싼 줄은 굵은 제목으로 표시됩니다. 줄바꿈은 그대로 반영됩니다.</div><textarea id="rule_t" style="min-height:420px">'+esc(rt)+'</textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="saveRule()">저장</button><button class="btn sm" onclick="ruleEdit=false;draw()">취소</button></div><div class="msg '+mtype+'">'+msg+'</div></div>'
+    }else{
+      var body=rt.split('\n').map(function(l){
+        if(/^<.+>$/.test(l.trim()))return '<div style="font-weight:700;margin:16px 0 4px">'+esc(l.trim())+'</div>';
+        return esc(l)+'<br>'
+      }).join('');
+      h='<div class="card" style="line-height:1.7"><div style="display:flex;align-items:center;gap:8px"><div style="font-size:17px;font-weight:800;flex:1">해단모 랭킹 및 포인트 규정</div>'+(canW?'<button class="btn sm" onclick="ruleEdit=true;draw()">수정</button>':'')+'</div>'+body+'</div>'
+    }
   }
   if(tab=='input'){
     h='<div class="card"><div class="row"><div><label>날짜</label><input type="date" id="f_d" value="'+dt+'"></div><div><label>게임 수</label><select id="f_f"><option value="4">4게임</option><option value="6">6게임</option></select></div></div>'+
