@@ -214,7 +214,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
     }
   }
   if(tab=='rule'){
-    var rt=S.rule||RULE_DEF;rt=rtreplace('B급: B급 회원 2회 이상 승리','B급: B급 회원을 상대로 통산 2회 이상 승리\nC급: 신규 회원은 C급으로 시작');
+    var rt=S.rule||RULE_DEF;rt=rt.replace('B급: B급 회원 2회 이상 승리','B급: B급 회원을 상대로 통산 2회 이상 승리\nC급: 신규 회원은 C급으로 시작');
     if(ruleEdit&&canW){
       h='<div class="card"><b>규정 수정</b><div class="mu" style="margin:2px 0 6px">&lt;제목&gt;처럼 꺾쇠로 감싼 줄은 굵은 제목으로 표시됩니다. 줄바꿈은 그대로 반영됩니다.</div><textarea id="rule_t" style="min-height:420px">'+esc(rt)+'</textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="saveRule()">저장</button><button class="btn sm" onclick="ruleEdit=false;draw()">취소</button></div><div class="msg '+mtype+'">'+msg+'</div></div>'
     }else{
