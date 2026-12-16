@@ -112,6 +112,9 @@ var AWARD_DEF=[
 '<월례대회>',
 '2026년 12월 우승 박승태, 준우승 김병식, 패자조 이건호',
 '',
+'<포인트 레이스>',
+'2025년 1위 황두진, 2위 이건호, 3위 김병식',
+'',
 '<대외시합>',
 '2025년 3월 29일 제15회 위단테오픈 남자단식 신인그룹 공동 3위 이건호',
 '2025년 4월 6일 NEW하양오픈 단식대회 우승 이동훈',
@@ -133,10 +136,7 @@ var AWARD_DEF=[
 '2026년 9월 제168회 만평매디컬배 지역신인부 준우승 김영근, 최재용',
 '2026년 9월 제5회 마산365병원배 전국동호인 테니스대회 마스터스부 3위 이홍석',
 '2026년 11월 제3회 해운대구 구민 개인전 우승 박장우, 황두진',
-'2026년 11월 제15회 창원특례시 가고파국화축제기념 전국동호인 테니스대회 마스터스부 3위 이홍석',
-'',
-'<포인트 레이스>',
-'2025년 1위 황두진, 2위 이건호, 3위 김병식'
+'2026년 11월 제15회 창원특례시 가고파국화축제기념 전국동호인 테니스대회 마스터스부 3위 이홍석'
 ].join('\n');
 var awardEdit=false;
 function saveAward(){if(!canW)return;var t=document.getElementById('award_t').value.trim();if(!t){say('입상 내용이 비어 있습니다.',1);return draw()}S.awards=t;awardEdit=false;save();say('입상 저장 완료');draw()}
@@ -198,7 +198,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
     '</div>'+sel
   }
   if(tab=='award'){
-    var at=S.awards||AWARD_DEF;if(at.indexOf('2025년 개인성적')>=0||at.indexOf('2025년 3월 29일')<0){var ml=at.split('\n').filter(function(l){return /^\d{4}년 \d{1,2}월 우승/.test(l.trim())});at=AWARD_DEF;if(ml.length)at=at.replace('2026년 12월 우승 박승태, 준우승 김병식, 패자조 이건호',ml.join('\n'))}
+    var at=S.awards||AWARD_DEF;if(at.indexOf('2025년 개인성적')>=0||at.indexOf('2025년 3월 29일')<0||at.indexOf('<포인트 레이스>')>at.indexOf('<대외시합>')){var ml=at.split('\n').filter(function(l){return /^\d{4}년 \d{1,2}월 우승/.test(l.trim())});at=AWARD_DEF;if(ml.length)at=at.replace('2026년 12월 우승 박승태, 준우승 김병식, 패자조 이건호',ml.join('\n'))}
     if(awardEdit&&canW){
       h='<div class="card"><b>입상 수정</b><div class="mu" style="margin:2px 0 6px">&lt;제목&gt;처럼 꺾쇠로 감싼 줄은 굵은 제목으로 표시됩니다. 줄바꿈은 그대로 반영됩니다.</div><textarea id="award_t" style="min-height:420px">'+esc(at)+'</textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="saveAward()">저장</button><button class="btn sm" onclick="awardEdit=false;draw()">취소</button></div><div class="msg '+mtype+'">'+msg+'</div></div>'
     }else{
