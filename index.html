@@ -209,7 +209,7 @@ function sihapView(){
       +'</div>'
       +((t.detail||(t.detailImages&&t.detailImages.length))?'<div style="margin-top:6px"><button class="btn sm" onclick="var e=document.getElementById(\'sihap-d-'+ts.indexOf(t)+'\');e.style.display=e.style.display==\'none\'?\'block\':\'none\'">요강 보기</button></div>'
         +'<div id="sihap-d-'+ts.indexOf(t)+'" style="display:none;margin-top:8px">'
-        +(t.detailImages||[]).map(function(u){return '<img src="'+esc(u)+'" style="width:100%;border-radius:8px;margin-bottom:8px" loading="lazy">'}).join('')
+        +(t.detailImages||[]).map(function(u){return '<img src="'+esc(u)+'" style="width:100%;border-radius:8px;margin-bottom:8px" loading="lazy" referrerpolicy="no-referrer">'}).join('')
         +(t.detail?'<div style="white-space:pre-wrap;word-break:break-word">'+esc(t.detail)+'</div>':'')
         +'</div>':'')
       +'</div>';
