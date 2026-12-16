@@ -117,7 +117,7 @@ function load(){try{var r=localStorage.getItem(KEY);if(r){S=JSON.parse(r);fix();
 function save(){var j=JSON.stringify(S);try{localStorage.setItem(KEY,j)}catch(e){}pushR(j)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function P(id){return S.players.find(function(p){return p.id==id})}
-function dn(n){return String(n).replace(/[.\u00b7']$/,'')} function preMark(n){return /[.\u00b7']$/.test(n)?' (입회전)':''} function pn(id){var p=P(id);return p?esc(dn(p.name))+(p.guest?' <span class="mu">(게스트)</span>':''):'?'}
+function dn(n){return String(n).replace(/[.\u00b7']$/,'')} function preMark(n){return /[.\u00b7']$/.test(n)?' (입회전)':''} function pn(id){var p=P(id);return p?esc(dn(p.name))+(p.guest?' <span class="mu">(게스트)</span>':isOff(p)?' <span class="mu">('+p.status+')</span>':''):'?'}
 function gt(g){return '<span class="g g'+g+'">'+g+'</span>'}
 function sorted(){return S.matches.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id})}
 function calc(asOf){var ev0=asOf||td(),cut=(S.seasons||[SEASON]).filter(function(d){return d<=ev0}).sort().pop()||'';
@@ -197,7 +197,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
     h='<div class="card"><label>선수</label><select onchange="h2p=this.value;h2o=null;draw()">'+optsAll(C.order,h2p)+gopts(h2p)+'</select></div>';
     if(h2p&&P(h2p)){
       var r={};sorted().forEach(function(m){var o=m.w==h2p?m.l:m.l==h2p?m.w:null;if(!o)return;r[o]=r[o]||{w:0,l:0};if(m.w==h2p)r[o].w++;else r[o].l++});
-      var ks=Object.keys(r),tw=0,tl=0;ks.forEach(function(o){tw+=r[o].w;tl+=r[o].l});
+      var ks=Object.keys(r).sort(function(a,b){function gk(id){var p=P(id);return p.guest?3:p.status=='탈회'?2:p.status=='휴회'?1:0}return gk(a)-gk(b)||C.order.indexOf(+a)-C.order.indexOf(+b)}),tw=0,tl=0;ks.forEach(function(o){tw+=r[o].w;tl+=r[o].l});
       h+='<div class="card wrap"><table><tr><th>상대</th><th>등급</th><th>승</th><th>패</th><th>승률</th></tr>'+(ks.length?ks.map(function(o){return '<tr class="cl" onclick="h2o='+o+';draw()"><td class="l">'+pn(o)+'</td><td>'+gt(P(o).grade)+'</td><td class="w">'+r[o].w+'</td><td class="ls">'+r[o].l+'</td><td>'+Math.round(r[o].w/(r[o].w+r[o].l)*100)+'%</td></tr>'}).join(''):'<tr><td colspan="5" class="mu">경기 기록이 없습니다.</td></tr>')+(ks.length?'<tr style="font-weight:700"><td class="l">전체</td><td></td><td class="w">'+tw+'</td><td class="ls">'+tl+'</td><td>'+Math.round(tw/(tw+tl)*100)+'%</td></tr><tr><td colspan="5" class="mu" style="text-align:right">'+(tw+tl)+'경기 · 승률 '+Math.round(tw/(tw+tl)*100)+'%</td></tr>':'')+'</table></div>';h+=gradeCard(r);
       if(h2o&&P(h2o)){h+='<div class="card"><b>'+pn(h2p)+' vs '+pn(h2o)+'</b> <span class="mu">(현재 '+rk(C,h2p)+' · '+rk(C,h2o)+')</span>';
         sorted().filter(function(m){return(m.w==h2p&&m.l==h2o)||(m.w==h2o&&m.l==h2p)}).forEach(function(m){h+='<div class="m"><span class="mu">'+m.date+'</span><span class="p">'+(m.w==h2p?'<span class="w">승</span>':'<span class="ls">패</span>')+' <span class="mu">'+m.fmt+'게임'+(m.score?' · '+esc(m.score):'')+'</span></span>'+(C.promo[m.id]?'<div class="pro">'+esc(C.promo[m.id])+'</div>':'')+'</div>'});h+='</div>'}
