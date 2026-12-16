@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>해단모 랭킹</title>
+<title>해단모</title>
 <style>
 :root{--bg:#f6f7f4;--card:#fff;--tx:#1d2420;--mu:#6b756e;--ln:#e1e5df;--ac:#2f7d4f;--acx:#fff;--rd:#d33;--S:#c0392b;--A:#d68910;--B:#2471a3;--C:#7f8c8d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161a17;--card:#202622;--tx:#e8ece9;--mu:#98a39b;--ln:#323a35;--ac:#56b97b;--acx:#10170f;--rd:#ff7a70;--S:#ff7a70;--A:#f0b84a;--B:#5dade2;--C:#aab7b8;color-scheme:dark}}
@@ -70,13 +70,13 @@ textarea{min-height:200px;font-family:ui-monospace,monospace;font-size:12px}
 @media (max-width:600px){.intro .hero{border-radius:12px}.intro .hero .ov{padding:14px}.intro .hero h2{font-size:20px}.intro .hero .sub{font-size:12.5px}.intro .sec{padding:12px 14px}.intro .staff{grid-template-columns:1fr}}
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="해단모 랭킹">
+<meta name="apple-mobile-web-app-title" content="해단모">
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body>
-<header><h1>🎾 해단모 랭킹 <small id="st" style="font-size:12px;color:var(--mu);font-weight:400"></small> <span id="au" style="margin-left:6px"></span></h1><div id="bn"></div><nav id="nav"></nav></header>
+<header><h1>🎾 해단모 <small id="st" style="font-size:12px;color:var(--mu);font-weight:400"></small> <span id="au" style="margin-left:6px"></span></h1><div id="bn"></div><nav id="nav"></nav></header>
 <main id="main"></main>
 <script>
 var KEY='tennis-rank-v1',BASE={S:5,A:4,B:3,C:2},TABS=[['intro','소개'],['rank','랭킹'],['rule','규정'],['imp','입력'],['log','기록'],['trn','대진표'],['adj','점수 추가'],['h2h','상대전적'],['per','개인기록'],['abs','월별 미참가'],['pl','선수등록'],['bk','백업']];
@@ -364,7 +364,7 @@ function cap(id){var el=document.getElementById(id);if(!el)return;
   setTimeout(function(){try{
     var table=el.querySelector('table');if(!table)throw new Error('no table');
     var rows=table.rows,titleEl=el.querySelector('div');
-    var title=titleEl?titleEl.textContent.trim():'해단모 랭킹';
+    var title=titleEl?titleEl.textContent.trim() :'해단모';
     var W=Math.max(Math.min(el.clientWidth||360,820),320),pad=8,tw=W-pad*2;
     var headH=26,rowH=22,titleH=30,H=titleH+headH+rowH*(rows.length-1)+pad;
     var cols=[],sum=0,i,j;
