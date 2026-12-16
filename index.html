@@ -79,7 +79,7 @@ textarea{min-height:200px;font-family:ui-monospace,monospace;font-size:12px}
 <header><h1>🎾 해단모 <small id="st" style="font-size:12px;color:var(--mu);font-weight:400"></small> <span id="au" style="margin-left:6px"></span></h1><div id="bn"></div><nav id="nav"></nav></header>
 <main id="main"></main>
 <script>
-var KEY='tennis-rank-v1',BASE={S:5,A:4,B:3,C:2},TABS=[['intro','소개'],['rank','랭킹'],['rule','규정'],['imp','입력'],['adj','점수 추가'],['log','기록'],['per','개인기록'],['h2h','상대전적'],['trn','대진표'],['abs','월별 미참가'],['pl','선수등록'],['bk','백업']];
+var KEY='tennis-rank-v1',BASE={S:5,A:4,B:3,C:2},TABS=[['intro','소개'],['award','입상'],['rank','랭킹'],['rule','규정'],['imp','입력'],['adj','점수 추가'],['log','기록'],['per','개인기록'],['h2h','상대전적'],['trn','대진표'],['abs','월별 미참가'],['pl','선수등록'],['bk','백업']];
 var SEED='박승태S 이홍석S 김병식S 황두진S 강민철A 김경준A 송기정S 최재용B 정희석S 이건호A 박장우A 손중환B 박동재B 김영근A 신성현B 윤기진A 신민식B 이남식B 김형준B 김진B 배종원B 김민석B 송성영A 현성욱B 이규창B 박대영A 최경석B 강민석B 정성범B 홍연택B 정석호B 윤병우B 박재현C 김지윤C 강경원C 박정민C 최현준B'.split(' ');
 var S,tab='intro',msg='',mtype='',h2p=null,h2o=null,today=new Date(),dt=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
 var RULE_DEF=[
@@ -108,6 +108,20 @@ var RULE_DEF=[
 '클럽대회 출전 100점(해단모), 50점(다른 클럽)',
 '클럽대회 응원 100점(전일), 50점(기타)'
 ].join('\n');
+var AWARD_DEF=[
+'<월례대회>',
+'2026년 12월 우승 박승태, 준우승 김병식, 패자조 이건호',
+'',
+'<대외시합>',
+'2026년 6월 제3회 문경시장배 전국동호인 테니스대회 마스터스부 우승 이홍석',
+'2026년 7월 제3회 부산광역시 체육회장배 올빼미 테니스대회 마스터스부 3위 송기정',
+'2026년 9월 제168회 만평매디컬배 지역신인부 준우승 김영근, 최재용',
+'2026년 9월 제5회 마산365병원배 전국동호인 테니스대회 마스터스부 3위 이홍석',
+'2026년 11월 제3회 해운대구 구민 개인전 우승 박장우, 황두진',
+'2026년 11월 제15회 창원특례시 가고파국화축제기념 전국동호인 테니스대회 마스터스부 3위 이홍석'
+].join('\n');
+var awardEdit=false;
+function saveAward(){if(!canW)return;var t=document.getElementById('award_t').value.trim();if(!t){say('입상 내용이 비어 있습니다.',1);return draw()}S.awards=t;awardEdit=false;save();say('입상 저장 완료');draw()}
 var ruleEdit=false;
 function saveRule(){if(!canW)return;var t=document.getElementById('rule_t').value.trim();if(!t){say('규정 내용이 비어 있습니다.',1);return draw()}S.rule=t;ruleEdit=false;save();say('규정 저장 완료');draw()}
 function seed(){var i=0;return{nid:100,adj:[],moves:[],players:SEED.map(function(s){return{id:++i,name:s.slice(0,-1),grade:s.slice(-1)}}),matches:[]}}
@@ -138,7 +152,7 @@ function calc(asOf){var ev0=asOf||td(),cut=(S.seasons||[SEASON]).filter(function
   });
   if(cur!==null)snap[cur]=order.slice();Object.keys(streak).forEach(function(k){var q=streak[k];if(!q)return;var a=k.split('-').map(Number),lo2=a[0]==q.w?a[1]:a[0],iw2=order.indexOf(q.w),il2=order.indexOf(lo2);if(il2>=0&&iw2>il2&&info[q.mid])info[q.mid].pd=1});var ds=Object.keys(snap).sort(),prev=ds.length>1?snap[ds[ds.length-2]]:(ds.length==1?init:null);return{order:order,st:st,promo:promo,info:info,snap:snap,dates:ds,init:init,prev:prev,proL:proL,reset:!!cut}
 }
-function optsAll(order,sel){var ao=order.filter(function(id){return !isOff(P(id))});return '<option value="">선택</option>'+order.map(function(id){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(isOff(p)?p.status+' ':(ao.indexOf(id)+1)+'위 ')+esc(dn(p.name))+' ('+p.grade+')</option>'}).join('')} function opts(order,sel){var ao=order.filter(function(id){return !isOff(P(id))});return '<option value="">선택</option>'+ao.map(function(id,i){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(i+1)+'위 '+esc(dn(p.name))+' ('+p.grade+')</option>'}).join('')}
+function optsAll(order,sel){var ao=order.filter(function(id){return !isOff(P(id))}),so=ao.concat(order.filter(function(id){return P(id).status=='휴회'}),order.filter(function(id){return P(id).status=='탈회'}));return '<option value="">선택</option>'+so.map(function(id){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(isOff(p)?p.status+' ':(ao.indexOf(id)+1)+'위 ')+esc(dn(p.name))+' ('+p.grade+')</option>'}).join('')} function opts(order,sel){var ao=order.filter(function(id){return !isOff(P(id))});return '<option value="">선택</option>'+ao.map(function(id,i){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(i+1)+'위 '+esc(dn(p.name))+' ('+p.grade+')</option>'}).join('')}
 function offList(){var off=S.players.filter(function(p){return !p.guest&&isOff(p)});if(!off.length)return '';
   return '<div class="card wrap"><b>휴회·탈회 회원</b> <span class="mu">랭킹 없음 · 복귀하면 최하위부터 다시 시작합니다</span><table><tr><th>이름</th><th>등급</th><th>상태</th></tr>'+off.map(function(p){return '<tr><td class="l">'+esc(dn(p.name))+'</td><td>'+gt(p.grade)+'</td><td>'+esc(p.status)+'</td></tr>'}).join('')+'</table></div>'}
 function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오는 중…</div>';
@@ -164,6 +178,18 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
     rkList(C).map(function(x){var id=x.id,i=x.i,p=P(id),s=C.st[id],n=s.w+s.l,pr=1+C.order.filter(function(o){return C.st[o].pt>s.pt}).length;
       return '<tr><td'+rkTd(C,id,i)+'>'+rkCell(C,id,i)+'</td><td>'+gt(p.grade)+'</td><td class="l">'+esc(dn(p.name))+'</td><td>'+(n||C.reset?s.w:'')+'</td><td>'+(n||C.reset?s.l:'')+'</td><td>'+(n||C.reset?n:'')+'</td><td>'+(n?Math.round(s.w/n*100)+'%':C.reset?'0%':'')+'</td><td>'+(n||s.pt||C.reset?s.pt:'')+'</td></tr>'}).join('')+'</table></div>'+
     '</div>'+sel+offList()
+  }
+  if(tab=='award'){
+    var at=S.awards||AWARD_DEF;
+    if(awardEdit&&canW){
+      h='<div class="card"><b>입상 수정</b><div class="mu" style="margin:2px 0 6px">&lt;제목&gt;처럼 꺾쇠로 감싼 줄은 굵은 제목으로 표시됩니다. 줄바꿈은 그대로 반영됩니다.</div><textarea id="award_t" style="min-height:420px">'+esc(at)+'</textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="saveAward()">저장</button><button class="btn sm" onclick="awardEdit=false;draw()">취소</button></div><div class="msg '+mtype+'">'+msg+'</div></div>'
+    }else{
+      var abody=at.split('\n').map(function(l){
+        if(/^<.+>$/.test(l.trim()))return '<div style="font-weight:700;margin:16px 0 4px">'+esc(l.trim().replace(/^<|>$/g,''))+'</div>';
+        return esc(l)+'<br>'
+      }).join('');
+      h='<div class="card" style="line-height:1.7"><div style="display:flex;align-items:center;gap:8px"><div style="font-size:17px;font-weight:800;flex:1">입상 기록</div>'+(canW?'<button class="btn sm" onclick="awardEdit=true;draw()">수정</button>':'')+'</div>'+abody+'</div>'
+    }
   }
   if(tab=='rule'){
     var rt=S.rule||RULE_DEF;
@@ -258,7 +284,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
   return h
 }
 function draw(){
-  var RO=['intro','rank','rule','log','h2h','per','trn'];if(!canW&&RO.indexOf(tab)<0)tab='intro';
+  var RO=['intro','award','rank','rule','log','h2h','per','trn'];if(!canW&&RO.indexOf(tab)<0)tab='intro';
   document.getElementById('nav').innerHTML=TABS.filter(function(t){return canW||RO.indexOf(t[0])>=0}).map(function(t){return '<button class="'+(t[0]==tab?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
   var d=document.getElementById('f_d');if(d)dt=d.value;
   document.getElementById('main').innerHTML=view();var gs=document.getElementById('gscr');if(gs)gs.scrollLeft=gs.scrollWidth
