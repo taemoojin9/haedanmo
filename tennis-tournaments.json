@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-16T21:59:13.738348+09:00",
+  "updatedAt": "2026-12-16T22:10:19.367100+09:00",
   "sources": [
     {
       "name": "KATO",
@@ -28,8 +28,8 @@
     {
       "name": "단식테니스매니아",
       "status": "ok",
-      "count": 3,
-      "note": "공개 카페 홈의 '단식대회 요강 및 일정' 최신글 6건 중 날짜 확인·미래 5개 (게시판 전체 목록은 회원 전용이라 홈 미리보기만 사용, 본문 요강은 이미지라 참가자격 문구는 확인 불가), 150km 초과 2개 제외"
+      "count": 1,
+      "note": "공개 카페 홈의 '단식대회 요강 및 일정' 최신글 6건 중 날짜 확인·미래 5개 (게시판 전체 목록은 회원 전용이라 홈 미리보기만 사용, 본문 요강은 이미지라 참가자격 문구는 확인 불가), 150km 초과 4개 제외"
     },
     {
       "name": "테니스타운",
@@ -79,27 +79,6 @@
       ]
     },
     {
-      "id": "dante-1666",
-      "source": "단식테니스매니아",
-      "title": "제11회 헥사컵 남자단식 3그룹 (36드로) 요강",
-      "startDate": "2026-12-19",
-      "endDate": "2026-12-19",
-      "city": null,
-      "venue": null,
-      "distanceKm": null,
-      "withinRange": null,
-      "applyStart": null,
-      "applyEnd": null,
-      "url": "https://cafe.daum.net/_c21_/bbs_read?grpid=JrUJ&fldid=8nAS&contentval=000Qszzzzzzzzzzzzzzzzzzzzzzzzz&datanum=1666&regdt=20261114140545",
-      "divisions": [
-        {
-          "name": "남자단식 3그룹",
-          "restriction": null
-        }
-      ],
-      "restrictions": []
-    },
-    {
       "id": "busanopen-10211",
       "source": "부산오픈",
       "title": "제41회 ATRC 회장배 혼합복식 Dong-A sports 영.호남 테니스대회",
@@ -123,27 +102,6 @@
         "슈퍼급출전금지",
         "지도자우승자출전금지"
       ]
-    },
-    {
-      "id": "dante-1667",
-      "source": "단식테니스매니아",
-      "title": "제12회 헥사컵 남자단식 신인그룹 (32드로) 요강",
-      "startDate": "2026-12-20",
-      "endDate": "2026-12-20",
-      "city": null,
-      "venue": null,
-      "distanceKm": null,
-      "withinRange": null,
-      "applyStart": null,
-      "applyEnd": null,
-      "url": "https://cafe.daum.net/_c21_/bbs_read?grpid=JrUJ&fldid=8nAS&contentval=000Qtzzzzzzzzzzzzzzzzzzzzzzzzz&datanum=1667&regdt=20261114140619",
-      "divisions": [
-        {
-          "name": "남자단식 신인그룹",
-          "restriction": null
-        }
-      ],
-      "restrictions": []
     },
     {
       "id": "dante-1669",
