@@ -84,9 +84,10 @@ var SEED='박승태S 이홍석S 김병식S 황두진S 강민철A 김경준A 송�
 var S,tab='intro',msg='',mtype='',h2p=null,h2o=null,today=new Date(),dt=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
 var RULE_DEF=[
 '<승급 기준>',
-'S급: 단식 3, 4그룹, 복식 오픈부 입상 또는 월례대회 우승',
-'A급: 단식 신인그룹, 복식 신인부 입상 또는 월례대회 준우승',
-'B급: B급 회원 2회 이상 승리',
+'S급: 단식 3, 4그룹, 복식 오픈부 3위 이내 입상 또는 월례대회 우승',
+'A급: 단식 신인그룹, 복식 신인부 3위 이내 입상 또는 월례대회 준우승',
+'B급: B급 회원을 상대로 통산 2회 이상 승리',
+'C급: 신규 회원은 C급으로 시작',
 '<랭킹 상승>',
 '하위 랭커가 상위 랭커를 2회 연속 승리하면 상위 랭커의 순위에 오른다.',
 '순위가 바뀌고 나면 상대 전적은 초기화된다.',
@@ -213,7 +214,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
     }
   }
   if(tab=='rule'){
-    var rt=S.rule||RULE_DEF;
+    var rt=S.rule||RULE_DEF;rt=rt.replace('S급: 단식 3, 4그룹, 복식 오픈부 입상 또는 월례대회 우승','S급: 단식 3, 4그룹, 복식 오픈부 3위 이내 입상 또는 월례대회 우승').replace('A급: 단식 신인그룹, 복식 신인부 입상 또는 월례대회 준우승','A급: 단식 신인그룹, 복식 신인부 3위 이내 입상 또는 월례대회 준우승').replace('B급: B급 회원 2회 이상 승리','B급: B급 회원을 상대로 통산 2회 이상 승리\nC급: 신규 회원은 C급으로 시작');
     if(ruleEdit&&canW){
       h='<div class="card"><b>규정 수정</b><div class="mu" style="margin:2px 0 6px">&lt;제목&gt;처럼 꺾쇠로 감싼 줄은 굵은 제목으로 표시됩니다. 줄바꿈은 그대로 반영됩니다.</div><textarea id="rule_t" style="min-height:420px">'+esc(rt)+'</textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="saveRule()">저장</button><button class="btn sm" onclick="ruleEdit=false;draw()">취소</button></div><div class="msg '+mtype+'">'+msg+'</div></div>'
     }else{
