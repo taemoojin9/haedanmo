@@ -194,14 +194,14 @@ function loadSihap(){if(sihapData||sihapLoading)return;sihapLoading=true;
 function sihapView(){
   if(!sihapData){loadSihap();return '<div class="card mu">대회 목록 불러오는 중…</div>'}
   var ts=(sihapData.tournaments||[]).filter(function(t){return t.date>=dt});
-  var h='<div class="card"><b>🎾</b> <span class="mu">부산에서 150km 이내 · 단식대회</span></div>';
+  var h='<div class="card"><b>🎾</b> <span class="mu">150km 이내 단식 및 복식대회</span></div>';
   if(!ts.length)return h+'<div class="card mu">예정된 대회가 없습니다.</div>';
   var wd=['일','월','화','수','목','금','토'];
   ts.forEach(function(t){
     var d=new Date(t.date+'T00:00:00'),dd=Math.round((d-new Date(dt+'T00:00:00'))/864e5);
     var dday=dd==0?'오늘':'D-'+dd;
     h+='<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(t.title)+'</b><span style="color:#d6006d;font-weight:700;white-space:nowrap">'+dday+'</span></div>'
-      +'<div class="mu">'+t.date.slice(5).replace('-','/')+'('+wd[d.getDay()]+') · '+esc(t.group)+(t.city?' · '+esc(t.city):'')+(t.distanceKm?' · 약 '+t.distanceKm+'km':'')+(t.venue?' · '+esc(t.venue):'')+'</div>'
+      +'<div class="mu">'+t.date.slice(5).replace('-','/')+'('+wd[d.getDay()]+')'+(t.endDate&&t.endDate!=t.date?'~'+t.endDate.slice(5).replace('-','/'):'')+' · '+(t.type?esc(t.type)+' · ':'')+esc(t.group)+(t.city?' · '+esc(t.city):'')+(t.distanceKm?' · 약 '+t.distanceKm+'km':'')+(t.venue?' · '+esc(t.venue):'')+'</div>'
       +(t.applyEnd?'<div class="mu">접수 마감 '+t.applyEnd.slice(5).replace('-','/')+'</div>':'')
       +'<div style="margin-top:6px">'+(t.applicants&&t.applicants.length
           ? '신청 회원: <b>'+t.applicants.map(esc).join(', ')+'</b>'
