@@ -301,7 +301,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
     var mem=C.order.filter(function(id){return !isOff(P(id))}).filter(function(id){return played[id]}),jm={};mem.forEach(function(id){jm[id]=joinedOf(id)});
     S.matches.forEach(function(m){var k=m.date.slice(0,7);mm[k]=mm[k]||{n:0,p:{}};mm[k].n++;mm[k].p[m.w]=1;mm[k].p[m.l]=1});
     mm[cm]=mm[cm]||{n:0,p:{}};
-    h='<p class="mu" style="margin:0 2px 8px">월별로 경기를 한 번도 하지 않은 회원입니다. (랭킹표에 보이는 회원 중 경기 기록이 있는 '+mem.length+'명 기준, 대진표 경기 포함. 등록일 이전 달에는 이름을 넣지 않고, 등록일이 없으면 첫 경기일을 등록일로 봅니다.)</p>'+Object.keys(mm).sort().reverse().map(function(k){var o=mm[k],ct=mem.filter(function(id){return jm[id]&&jm[id].slice(0,7)<=k}).length,ab=mem.filter(function(id){return !o.p[id]&&jm[id]&&jm[id].slice(0,7)<=k});
+    h='<p class="mu" style="margin:0 2px 8px">월별로 경기를 한 번도 하지 않은 회원입니다. (랭킹표에 보이는 회원 중 경기 기록이 있는 '+mem.length+'명 기준, 대진표 경기 포함. 등록일 이전 달에는 이름을 넣지 않고, 등록일이 없으면 첫 경기일을 등록일로 봅니다.)</p>'+Object.keys(mm).sort().reverse().map(function(k){var o=mm[k],ct=mem.filter(function(id){return jm[id]&&jm[id].slice(0,7)<=k}).length,ab=mem.filter(function(id){return !o.p[id]&&jm[id]&&jm[id].slice(0,7)<=k&&!(k=='2026-12'&&['송성영','박대영','정성범','김지윤','박정민'].indexOf(dn(P(id).name))>=0)});
       return '<div class="card"><b>'+k+'</b> <span class="mu">경기 '+o.n+'건 · 미참가 '+ab.length+'명 / '+ct+'명</span><div style="margin-top:6px">'+(ab.length?ab.map(function(id){return '<span style="display:inline-block;border:1px solid var(--ln);border-radius:12px;padding:0 8px;margin:0 4px 4px 0;font-size:13px">'+esc(dn(P(id).name))+'</span>'}).join(''):'<span class="mu">모두 참가했습니다.</span>')+'</div></div>'}).join('');
   }
   if(tab=='trn'){
