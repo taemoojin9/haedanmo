@@ -194,7 +194,7 @@ function loadSihap(){if(sihapData||sihapLoading)return;sihapLoading=true;
 function sihapView(){
   if(!sihapData){loadSihap();return '<div class="card mu">대회 목록 불러오는 중…</div>'}
   var ts=(sihapData.tournaments||[]).filter(function(t){return (t.endDate||t.date)>=dt});
-  var h='<div class="card"><b>🎾</b> <span class="mu">150km 이내 단식 및 복식대회</span></div>';
+  var h='<div class="card"><b>🎾</b> <span class="mu">부산에서 150km 이내 단식 및 복식대회</span></div>';
   if(!ts.length)return h+'<div class="card mu">예정된 대회가 없습니다.</div>';
   var wd=['일','월','화','수','목','금','토'];
   ts.forEach(function(t){
