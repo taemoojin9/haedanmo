@@ -200,7 +200,7 @@ function sihapView(){
   ts.forEach(function(t){
     var d=new Date(t.date+'T00:00:00'),dd=Math.round((d-new Date(dt+'T00:00:00'))/864e5);
     var dday=dd<=0?'오늘':'D-'+dd;
-    h+='<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(t.title)+'</b><span style="color:#d6006d;font-weight:700;white-space:nowrap">'+dday+'</span></div>'
+    h+='<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc((['KATO','KATA','KTA'].indexOf(t.source)>=0&&t.title.indexOf(t.source)!==0?t.source+' ':'')+t.title)+'</b><span style="color:#d6006d;font-weight:700;white-space:nowrap">'+dday+'</span></div>'
       +'<div class="mu">'+t.date.slice(5).replace('-','/')+'('+wd[d.getDay()]+')'+(t.endDate&&t.endDate!=t.date?'~'+t.endDate.slice(5).replace('-','/'):'')+' · '+(t.type?esc(t.type)+' · ':'')+esc(t.group)+(t.city?' · '+esc(t.city):'')+(t.distanceKm?' · 약 '+t.distanceKm+'km':'')+(t.venue?' · '+esc(t.venue):'')+'</div>'
       +(t.applyEnd?'<div class="mu">접수 마감 '+t.applyEnd.slice(5).replace('-','/')+'</div>':'')
       +'<div style="margin-top:6px">'+(t.applicants&&t.applicants.length
