@@ -193,13 +193,13 @@ function loadSihap(){if(sihapData||sihapLoading)return;sihapLoading=true;
   fetch('singles.json?t='+Date.now()).then(function(r){return r.json()}).then(function(d){sihapData=d;draw()}).catch(function(){sihapData={tournaments:[]};draw()})}
 function sihapView(){
   if(!sihapData){loadSihap();return '<div class="card mu">대회 목록 불러오는 중…</div>'}
-  var ts=(sihapData.tournaments||[]).filter(function(t){return (t.endDate||t.date)>=dt});
+  var ts=(sihapData.tournaments||[]).filter(function(t){return (t.endDate||t.date)>=dt}).sort(function(a,b){var ea=a.date<dt?dt:a.date,eb=b.date<dt?dt:b.date;return ea<eb?-1:ea>eb?1:((a.endDate||a.date)<(b.endDate||b.date)?-1:(a.endDate||a.date)>(b.endDate||b.date)?1:0)});
   var h='<div class="card"><b>🎾</b> <span class="mu">부산에서 150km 이내 단식 및 복식대회</span></div>';
   if(!ts.length)return h+'<div class="card mu">예정된 대회가 없습니다.</div>';
   var wd=['일','월','화','수','목','금','토'];
   ts.forEach(function(t){
     var d=new Date(t.date+'T00:00:00'),dd=Math.round((d-new Date(dt+'T00:00:00'))/864e5);
-    var dday=dd==0?'오늘':'D-'+dd;
+    var dday=dd<=0?'오늘':'D-'+dd;
     h+='<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(t.title)+'</b><span style="color:#d6006d;font-weight:700;white-space:nowrap">'+dday+'</span></div>'
       +'<div class="mu">'+t.date.slice(5).replace('-','/')+'('+wd[d.getDay()]+')'+(t.endDate&&t.endDate!=t.date?'~'+t.endDate.slice(5).replace('-','/'):'')+' · '+(t.type?esc(t.type)+' · ':'')+esc(t.group)+(t.city?' · '+esc(t.city):'')+(t.distanceKm?' · 약 '+t.distanceKm+'km':'')+(t.venue?' · '+esc(t.venue):'')+'</div>'
       +(t.applyEnd?'<div class="mu">접수 마감 '+t.applyEnd.slice(5).replace('-','/')+'</div>':'')
