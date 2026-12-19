@@ -157,7 +157,34 @@ var ruleEdit=false;
 function saveRule(){if(!canW)return;var t=document.getElementById('rule_t').value.trim();if(!t){say('규정 내용이 비어 있습니다.',1);return draw()}S.rule=t;ruleEdit=false;save();say('규정 저장 완료');draw()}
 function seed(){var i=0;return{nid:100,adj:[],moves:[],players:SEED.map(function(s){return{id:++i,name:s.slice(0,-1),grade:s.slice(-1)}}),matches:[]}}
 function evs(){return S.matches.concat(S.moves.map(function(v){return{id:v.id,date:v.date,mv:1,p:v.p,to:v.to,memo:v.memo}})).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id})}
-function fix(){S.adj=S.adj||[];S.moves=S.moves||[];S.seasons=S.seasons||[SEASON];S.brs=S.brs||[];S.rankLimit=S.rankLimit||41;S.players.forEach(function(p){if(p.bonus){S.adj.push({id:S.nid++,date:dt,p:p.id,pts:p.bonus,memo:'기존 추가점수'})}delete p.bonus})}
+var migDirty=false;
+function canon(n){return dn(String(n||'').trim())}
+function findByName(n){n=canon(n);return S.players.find(function(p){return canon(p.name)==n})}
+function stampM(m){var W=P(m.w),L=P(m.l);m.gw=W&&W.guest?1:0;m.gl=L&&L.guest?1:0;return m}
+function freezeGuestMatches(id){S.matches.forEach(function(m){if(m.w==id)m.gw=1;if(m.l==id)m.gl=1})}
+function toMember(p){freezeGuestMatches(p.id);delete p.guest;p.joined=td();var i=S.players.indexOf(p);if(i>=0){S.players.splice(i,1);S.players.push(p)}}
+function convertGuest(id){var p=P(id);if(!p||!p.guest)return;toMember(p);say(dn(p.name)+' 회원 전환 완료 · 게스트 시절 경기는 승급·점수에 반영되지 않습니다');save();draw()}
+function remapId(id){var mp=S.idMap||{},seen={};while(mp[id]&&!seen[id]){seen[id]=1;id=mp[id]}return id}
+function remapBr(b){var ch=false;['slots','seeds'].forEach(function(k){if(b[k])b[k]=b[k].map(function(id){var n=id?remapId(id):id;if(n!=id)ch=true;return n})});if(b.res)Object.keys(b.res).forEach(function(k){var n=remapId(b.res[k]);if(n!=b.res[k]){b.res[k]=n;ch=true}});return ch}
+function mergeDup(){var groups={},changed=false;
+  S.players.forEach(function(p){var k=canon(p.name);if(k&&p.name!=k){p.name=k;changed=true}(groups[k]=groups[k]||[]).push(p)});
+  Object.keys(groups).forEach(function(k){var g=groups[k];if(!k||g.length<2)return;
+    var cnt=function(p){return S.matches.filter(function(m){return m.w==p.id||m.l==p.id}).length};
+    var keep=g.slice().sort(function(a,b){return (a.guest?1:0)-(b.guest?1:0)||cnt(b)-cnt(a)||S.players.indexOf(a)-S.players.indexOf(b)})[0];
+    g.forEach(function(p){if(p==keep)return;changed=true;S.idMap=S.idMap||{};S.idMap[p.id]=keep.id;
+      S.matches.forEach(function(m){if(m.w==p.id){if(p.guest)m.gw=1;m.w=keep.id}if(m.l==p.id){if(p.guest)m.gl=1;m.l=keep.id}});
+      if(p.guest){S.adj=S.adj.filter(function(a){return a.p!=p.id});S.moves=S.moves.filter(function(v){return v.p!=p.id})}
+      else{S.adj.forEach(function(a){if(a.p==p.id)a.p=keep.id});S.moves.forEach(function(v){if(v.p==p.id)v.p=keep.id})}
+      if(!keep.joined&&p.joined&&!p.guest)keep.joined=p.joined;
+      S.players.splice(S.players.indexOf(p),1)})});
+  var nb=S.matches.length;S.matches=S.matches.filter(function(m){return m.w!=m.l});if(S.matches.length!=nb)changed=true;
+  S.matches.forEach(function(m){var W=P(m.w),L=P(m.l);
+    if(m.gw===undefined){m.gw=(W&&(W.guest||(W.joined&&m.date<W.joined)))?1:0;changed=true}
+    if(m.gl===undefined){m.gl=(L&&(L.guest||(L.joined&&m.date<L.joined)))?1:0;changed=true}});
+  (S.brs||[]).forEach(function(b){if(remapBr(b))changed=true});
+  if(changed)migDirty=true}
+function persistMig(){if(migDirty&&canW&&mode=='sync'){migDirty=false;save()}}
+function fix(){S.adj=S.adj||[];S.moves=S.moves||[];S.seasons=S.seasons||[SEASON];S.brs=S.brs||[];S.rankLimit=S.rankLimit||41;S.players.forEach(function(p){if(p.bonus){S.adj.push({id:S.nid++,date:dt,p:p.id,pts:p.bonus,memo:'기존 추가점수'})}delete p.bonus});mergeDup()}
 function load(){try{var r=localStorage.getItem(KEY);if(r){S=JSON.parse(r);fix();return}}catch(e){}S=seed();fix()}
 function freezeGrades(){if(!canW||mode!='sync')return;var ch=false;S.matches.forEach(function(m){if(!m.lg&&P(m.l)){m.lg=P(m.l).grade;ch=true}});if(ch)save()}
 function save(){var j=JSON.stringify(S);try{localStorage.setItem(KEY,j)}catch(e){}pushR(j)}
@@ -174,7 +201,8 @@ function calc(asOf){var ev0=asOf||td(),cut=(S.seasons||[SEASON]).filter(function
     if(m.mv){var i0=order.indexOf(m.p);if(i0>=0){info[m.id]={from:i0+1};order.splice(i0,1);order.splice(Math.min(Math.max(m.to-1,0),order.length),0,m.p)}return}
     var L=P(m.l),W=P(m.w);if(!L||!W)return;
     var inS=!cut||m.date>=cut;if(inS){st[m.w].w++;st[m.l].l++}
-    info[m.id]={rw:order.indexOf(m.w)+1,rl:order.indexOf(m.l)+1,pw:BASE[m.lg||L.grade]+(m.fmt==6?1:0),pl:1};if(inS){st[m.w].pt+=BASE[m.lg||L.grade]+(m.fmt==6?1:0);st[m.l].pt+=1}if(W.guest||L.guest)return;
+    var gw=m.gw||W.guest,gl=m.gl||L.guest,pw=gw?0:BASE[m.lg||L.grade]+(m.fmt==6?1:0),pl=gl?0:1;
+    info[m.id]={rw:gw?0:order.indexOf(m.w)+1,rl:gl?0:order.indexOf(m.l)+1,pw:pw,pl:pl};if(inS){st[m.w].pt+=pw;st[m.l].pt+=pl}if(gw||gl)return;
     var k=[m.w,m.l].sort().join('-'),iw=order.indexOf(m.w),il=order.indexOf(m.l);
     var s=streak[k];
     if(s&&s.w==m.w)s.c++;else streak[k]=s={w:m.w,c:1};s.mid=m.id;
@@ -276,13 +304,13 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
   }
   if(tab=='imp'){
     h='<div class="card"><label>날짜 (본문에 날짜 줄이 없을 때 적용)</label><input type="date" id="i_d" value="'+dt+'"><label>텍스트 파일 (.txt, .csv)</label><input type="file" accept=".txt,.csv,text/plain" onchange="readF(this)"><label>경기 결과 (줄마다 &quot;순번 승자 패자 스코어&quot;)</label><textarea id="i_t" placeholder="2026-11-30&#10;1 강민철 최현준 4:2&#10;2 강민철 김형준 4:2">'+esc(impText)+'</textarea><button class="btn" onclick="doImp()">경기 등록</button><div class="msg '+mtype+'">'+msg+'</div></div>'+
-    '<p class="mu">승자가 먼저, 패자가 나중입니다. 스코어에서 큰 쪽이 6 이상이면 6게임, 아니면 4게임으로 처리합니다. 순번은 생략해도 됩니다. 2026-11-30, 11월 30일, 11/30 같은 날짜만 적은 줄을 넣으면 그 아래 경기부터 해당 날짜로 기록됩니다. 각 줄 맨 앞에 날짜를 적어도 되고(예: 11/30 1 강민철 최현준 4:2), 그 줄에만 적용됩니다. 선수 명단에 없는 이름은 게스트로 자동 등록됩니다(등급은 홍길동(A)처럼 괄호로 지정, 없으면 B). 이름 오타도 게스트가 되니 등록 결과의 게스트 목록을 확인하세요.</p>'
+    '<p class="mu">승자가 먼저, 패자가 나중입니다. 스코어에서 큰 쪽이 6 이상이면 6게임, 아니면 4게임으로 처리합니다. 순번은 생략해도 됩니다. 2026-11-30, 11월 30일, 11/30 같은 날짜만 적은 줄을 넣으면 그 아래 경기부터 해당 날짜로 기록됩니다. 각 줄 맨 앞에 날짜를 적어도 되고(예: 11/30 1 강민철 최현준 4:2), 그 줄에만 적용됩니다. 선수 명단에 없는 이름은 게스트로 자동 등록됩니다(등급은 홍길동(A)처럼 괄호로 지정, 없으면 B). 이름 뒤의 점은 무시하고 같은 사람으로 찾습니다. 이름 오타도 게스트가 되니 등록 결과의 게스트 목록을 확인하세요.</p>'
   }
   if(tab=='log'){
     var ms=evs(),d='',n=0,no={},cn={};ms.forEach(function(m){if(m.mv)return;cn[m.date]=(cn[m.date]||0)+1;no[m.id]=cn[m.date]});if(logRev)ms.reverse();h='<div class="card"><div style="text-align:right;margin-bottom:6px"><button class="btn sm" onclick="logRev=!logRev;draw()">'+(logRev?'↓ 오래된 순으로':'↑ 최신 순으로')+'</button></div>';
     if(!ms.length)h+='<span class="mu">기록된 경기가 없습니다.</span>';
     ms.forEach(function(m){if(m.date!=d){d=m.date;n=0;h+='<div class="date">'+d+'</div>'+daySum(C,d)}n++;if(m.mv){var fi=(C.info[m.id]||{}).from;h+='<div class="m"><span class="n" style="width:auto">순위 조정</span><span class="p"><b>'+pn(m.p)+'</b> '+(fi?fi+'위 → ':'→ ')+m.to+'위</span>'+(canW?'<button class="btn sm d" onclick="delV('+m.id+')">삭제</button>':'')+'</div>';return}
-      h+='<div class="m"><span class="n">'+no[m.id]+'경기</span><span class="p"><span class="w">'+pn(m.w)+'</span> <span class="mu">승 <b class="w">+'+((C.info[m.id]||{}).pw||0)+'</b></span> · <span class="ls">'+pn(m.l)+'</span> <span class="mu">+'+((C.info[m.id]||{}).pl||1)+'</span> <span class="mu">'+m.fmt+'게임'+(m.score?' · '+esc(m.score):'')+'</span></span>'+(canW?'<button class="btn sm d" onclick="delM('+m.id+')">삭제</button>':'')+''+(C.promo[m.id]?'<div class="pro">'+esc(C.promo[m.id])+'</div>':'')+'</div>'});
+      h+='<div class="m"><span class="n">'+no[m.id]+'경기</span><span class="p"><span class="w">'+pn(m.w)+'</span> <span class="mu">승 <b class="w">+'+((C.info[m.id]||{}).pw||0)+'</b></span> · <span class="ls">'+pn(m.l)+'</span> <span class="mu">+'+((C.info[m.id]||{}).pl||0)+'</span> <span class="mu">'+m.fmt+'게임'+(m.score?' · '+esc(m.score):'')+'</span></span>'+(canW?'<button class="btn sm d" onclick="delM('+m.id+')">삭제</button>':'')+''+(C.promo[m.id]?'<div class="pro">'+esc(C.promo[m.id])+'</div>':'')+'</div>'});
     h+='</div>'
   }
   if(tab=='h2h'){
@@ -318,7 +346,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
     h='<div class="card"><label>선수</label><select onchange="perP=this.value||null;draw()">'+opts(C.order,perP)+'</select></div>';
     if(pp){var s=C.st[pp],ri=C.order.indexOf(pp),pm=sorted().filter(function(m){return m.w==pp||m.l==pp}).reverse(),low=0,lowP=0,up=0,upP=0,rows='';
       pm.forEach(function(m){var won=m.w==pp,f=C.info[m.id]||{},me=won?f.rw:f.rl,op=won?f.rl:f.rw,oid=won?m.l:m.w,lw=!won&&(f.pr||f.pd),gw=won&&(f.pr||f.pd);if(lw){if(f.pr)low++;else lowP++}if(gw){if(f.pr)up++;else upP++}
-        rows+='<tr'+(lw?' style="color:var(--S);font-weight:700"':gw?' style="color:var(--ac);font-weight:700"':'')+'><td>'+m.date+'</td><td class="l">'+pn(oid)+(op>0?' <span class="mu">('+op+'위)</span>':'')+'</td><td>'+(won?'승':'패')+(lw?(f.pr?' ⚠ 순위 변동':' ⚠ 1패'):gw?(f.pr?' ▲ 순위 상승':' 1승'):'')+'</td><td>'+esc(m.score||'')+'</td><td>+'+(won?f.pw:f.pl)+'</td></tr>'});
+        rows+='<tr'+(lw?' style="color:var(--S);font-weight:700"':gw?' style="color:var(--ac);font-weight:700"':'')+'><td>'+m.date+'</td><td class="l">'+pn(oid)+(op>0?' <span class="mu">('+op+'위)</span>':'')+'</td><td>'+(won?'승':'패')+(lw?(f.pr?' ⚠ 순위 변동':' ⚠ 1패'):gw?(f.pr?' ▲ 순위 상승':' 1승'):'')+'</td><td>'+esc(m.score||'')+'</td><td>+'+((won?f.pw:f.pl)||0)+'</td></tr>'});
       h+='<div class="card"><b>'+pn(pp)+'</b> <span class="mu">'+rk(C,pp)+' · '+s.w+'승 '+s.l+'패 · '+s.pt+'점</span><div style="margin-top:8px">'+(ri>=0?rankGraph(C,pp):'<span class="mu">게스트는 순위 그래프가 없습니다.</span>')+'</div></div>'+
       '<div class="card wrap"><div style="margin-bottom:6px"><b>경기 기록</b> <span class="mu">최신순 · </span>'+(low||lowP?'<span style="color:var(--S);font-weight:700">하위 랭커 패: 순위 변동 '+low+'회 · 1패 '+lowP+'회</span>':'<span class="mu">하위 랭커 패 0회</span>')+(up||upP?' <span style="color:var(--ac);font-weight:700">상위 랭커 승: 순위 상승 '+up+'회 · 1승 '+upP+'회</span>':'')+'</div><table><tr><th>날짜</th><th>상대 (당시 순위)</th><th>결과</th><th>스코어</th><th>득점</th></tr>'+(rows||'<tr><td colspan="5" class="mu">경기 기록이 없습니다.</td></tr>')+'</table><p class="mu">빨간색 ⚠ 줄: 하위 랭커에게 져서 순위가 바뀐 경기, 또는 순위는 그대로지만 아직 1패가 남아 있는 경기입니다. 그 선수를 다시 이기면 1패 표시는 사라집니다. 초록색 줄: 상위 랭커를 이겨 순위가 오른 경기(▲), 또는 순위는 그대로지만 상위 랭커에게 1승이 있는 경기입니다.</p></div>'}
   }
@@ -364,9 +392,9 @@ function addM(){
   if(!d||!w||!l){say('날짜, 승자, 패자를 모두 선택하세요.',1);return draw()}
   if(P(w).guest&&P(l).guest){say('게스트끼리의 경기는 기록할 수 없습니다.',1);return draw()}
   if(w==l){say('승자와 패자가 같습니다.',1);return draw()}
-  var before=calc(),m={id:S.nid++,date:d,w:w,l:l,fmt:f,score:sc,lg:P(l).grade};S.matches.push(m);
-  var after=calc(),pts=BASE[P(l).grade]+(f==6?1:0);
-  say('기록 완료: '+dn(P(w).name)+' +'+pts+'점, '+dn(P(l).name)+' +1점'+(after.promo[m.id]?' · '+after.promo[m.id]:''));
+  var before=calc(),m=stampM({id:S.nid++,date:d,w:w,l:l,fmt:f,score:sc,lg:P(l).grade});S.matches.push(m);
+  var after=calc(),pts=m.gw?0:BASE[P(l).grade]+(f==6?1:0);
+  say('기록 완료: '+dn(P(w).name)+' +'+pts+'점, '+dn(P(l).name)+' +'+(m.gl?0:1)+'점'+(after.promo[m.id]?' · '+after.promo[m.id]:''));
   save();draw()
 }
 var impText='';
@@ -376,7 +404,7 @@ function pd(s,y){s=s.replace(/\(.*?\)/g,'').replace(/\s*[월화수목금토일]�
 function readF(el){var f=el.files[0];if(!f)return;var r=new FileReader();r.onload=function(){if(r.result.indexOf('\uFFFD')>=0){var r2=new FileReader();r2.onload=function(){document.getElementById('i_t').value=r2.result};r2.readAsText(f,'euc-kr')}else document.getElementById('i_t').value=r.result};r.readAsText(f)}
 function doImp(){
   var t=document.getElementById('i_t').value;dt=document.getElementById('i_d').value||dt;impText=t;
-  var d=dt,it=[],er=[],bad=[],ng=[],byN={};S.players.forEach(function(p){byN[p.name]=p.id});
+  var d=dt,it=[],er=[],bad=[],ng=[],byN={};S.players.forEach(function(p){byN[canon(p.name)]=p.id});
   t.split('\n').forEach(function(ln,i){ln=ln.trim();if(!ln)return;
     var orig=ln,ld=null,pdv=pd(ln,dt.slice(0,4));if(pdv){d=pdv;return}
     var dm=ln.match(/^((?:\d{4}\s*[-./년]\s*)?\d{1,2}\s*[-./월]\s*\d{1,2}\s*일?|\d{8})(?:\s*\([^)]*\))?(?:\s*[월화수목금토일]요일)?[\s,]+(.+)$/);
@@ -386,19 +414,21 @@ function doImp(){
     if(!w||!l||w==l||P(w).guest&&P(l).guest){mk.forEach(function(g){S.players.splice(S.players.indexOf(g),1)});er.push((i+1)+'줄: '+(w&&w==l?'승자와 패자가 같음':w&&l?'게스트끼리의 경기는 기록할 수 없음':'선수 이름을 찾을 수 없음')+' ('+esc(ln)+')');bad.push(orig);return}ng=ng.concat(mk);
     it.push({d:ld||d,no:no,i:i,w:w,l:l,fmt:m&&Math.max(+m[1],+m[2])>=6?6:4,sc:m?m[1]+':'+m[2]:''})});
   it.sort(function(x,y){return x.d<y.d?-1:x.d>y.d?1:(x.no!=null?x.no:x.i)-(y.no!=null?y.no:y.i)});
-  it.forEach(function(x){S.matches.push({id:S.nid++,date:x.d,w:x.w,l:x.l,fmt:x.fmt,score:x.sc,lg:P(x.l).grade})});
+  it.forEach(function(x){S.matches.push(stampM({id:S.nid++,date:x.d,w:x.w,l:x.l,fmt:x.fmt,score:x.sc,lg:P(x.l).grade}))});
   impText=bad.join('\n');
   if(it.length)save();
   say((it.length?it.length+'경기 등록 완료':'등록된 경기가 없습니다')+(er.length?' · 오류 '+er.length+'건 (등록되지 않은 줄만 입력창에 남겼습니다)<br>'+er.join('<br>'):'')+(ng.length?'<br>게스트로 새로 등록: '+ng.map(function(g){return esc(dn(g.name))+'('+g.grade+')'}).join(', ')+' — 이름 오타라면 선수등록 탭에서 확인하세요.':''),!it.length||er.length);
   draw()
 }
 function delM(id){var m0=S.matches.find(function(m){return m.id==id}),b0=m0&&m0.br?brList().find(function(b){return b.id==m0.br}):null;if(b0){delete b0.res[m0.bk];delete b0.mids[m0.bk]}S.matches=S.matches.filter(function(m){return m.id!=id});if(b0){brSync(b0);brSave(b0)}save();draw()}
-function addP(){var n=document.getElementById('p_n').value.trim(),g=document.getElementById('p_g').value;
+function addP(){var n=canon(document.getElementById('p_n').value),g=document.getElementById('p_g').value;
   if(!n){say('이름을 입력하세요.',1);return draw()}
-  if(S.players.some(function(p){return p.name==n})){say('이미 있는 이름입니다.',1);return draw()}
+  var ex=findByName(n);
+  if(ex&&!ex.guest){say('이미 있는 이름입니다.',1);return draw()}
+  if(ex){ex.grade=g;toMember(ex);say(n+' 게스트에서 회원으로 전환 완료 · 게스트 시절 경기는 승급·점수에 반영되지 않습니다');save();draw();return}
   S.players.push({id:S.nid++,name:n,grade:g,joined:td()});say(n+' 추가 완료');save();draw()}
 function bulkP(){var c=0;document.getElementById('p_b').value.split('\n').forEach(function(x){var a=x.trim().split(/\s+/);if(a.length<2||!BASE[a[1].toUpperCase()])return;
-  if(S.players.some(function(p){return p.name==a[0]}))return;S.players.push({id:S.nid++,name:a[0],grade:a[1].toUpperCase(),joined:td()});c++});
+  var ex=findByName(a[0]);if(ex&&!ex.guest)return;if(ex){ex.grade=a[1].toUpperCase();toMember(ex)}else S.players.push({id:S.nid++,name:canon(a[0]),grade:a[1].toUpperCase(),joined:td()});c++});
   say(c+'명 추가 완료');save();draw()}
 function addA(){var d=document.getElementById('a_d').value,p=+document.getElementById('a_p').value,v=parseFloat(document.getElementById('a_s').value),m=document.getElementById('a_m').value.trim();dt=d||dt;
   if(!d||!p||!v){say('날짜, 선수, 0이 아닌 점수를 입력하세요.',1);return draw()}
@@ -420,12 +450,12 @@ function setStatus(id,v){var p=P(id);if(!p)return;var wasOff=isOff(p);
       S.moves.push({id:S.nid++,date:ds[ds.length-1],p:id,to:C.order.length,memo:'복귀 · 최하위 배치'})}
   }else p.status=v;
   save();draw()}
-function setN(id,v){v=v.trim();if(!v||S.players.some(function(p){return p.name==v&&p.id!=id})){say('이름이 비어 있거나 이미 있는 이름입니다.',1);return draw()}P(id).name=v;save();draw()}
+function setN(id,v){v=canon(v);if(!v||S.players.some(function(p){return canon(p.name)==v&&p.id!=id})){say('이름이 비어 있거나 이미 있는 이름입니다. 이름 뒤의 점은 무시하고 같은 사람으로 봅니다.',1);return draw()}P(id).name=v;save();draw()}
 function gopts(sel){return S.players.filter(function(p){return p.guest}).map(function(p){return '<option value="'+p.id+'"'+(sel==p.id?' selected':'')+'>게스트 '+esc(dn(p.name))+' ('+p.grade+')</option>'}).join('')}
 function optsG(o){return opts(o)+gopts()+'<option value="g">＋ 새 게스트…</option>'}
 function rk(C,id){var p=P(+id);if(isOff(p))return p.status;var i=C.order.filter(function(x){return !isOff(P(x))}).indexOf(+id);return i>=0?(i+1)+'위':'게스트'}
-function gp(tok,mk){if(!tok)return 0;var m=tok.match(/^(.+?)[(（]([SABCsabc])[)）]$/),n=m?m[1]:tok,g=m?m[2].toUpperCase():'B';var p=S.players.find(function(x){return x.name==n});if(p)return p.id;p={id:S.nid++,name:n,grade:g,guest:true};S.players.push(p);mk.push(p);return p.id}
-function gtab(){var g=S.players.filter(function(p){return p.guest});if(!g.length)return '';return '<div class="card wrap"><b>게스트</b> <span class="mu">랭킹 밖 선수 · 경기 입력에서 선택 가능</span><table><tr><th>이름</th><th>등급</th><th></th></tr>'+g.map(function(p){return '<tr><td class="l"><input value="'+esc(p.name)+'" style="width:100px" onchange="setN('+p.id+',this.value)"></td><td><select style="width:60px" onchange="setG('+p.id+',this.value)">'+['S','A','B','C'].map(function(x){return '<option'+(x==p.grade?' selected':'')+'>'+x+'</option>'}).join('')+'</select></td><td><button class="btn sm d" onclick="delP('+p.id+')">삭제</button></td></tr>'}).join('')+'</table></div>'}
+function gp(tok,mk){if(!tok)return 0;var m=tok.match(/^(.+?)[(（]([SABCsabc])[)）]$/),n=canon(m?m[1]:tok),g=m?m[2].toUpperCase():'B';if(!n)return 0;var p=findByName(n);if(p)return p.id;p={id:S.nid++,name:n,grade:g,guest:true};S.players.push(p);mk.push(p);return p.id}
+function gtab(){var g=S.players.filter(function(p){return p.guest});if(!g.length)return '';return '<div class="card wrap"><b>게스트</b> <span class="mu">랭킹 밖 선수 · 경기 입력에서 선택 가능 · 회원으로 전환해도 게스트 시절 경기는 승급·점수에 반영되지 않습니다</span><table><tr><th>이름</th><th>등급</th><th></th></tr>'+g.map(function(p){return '<tr><td class="l"><input value="'+esc(p.name)+'" style="width:100px" onchange="setN('+p.id+',this.value)"></td><td><select style="width:60px" onchange="setG('+p.id+',this.value)">'+['S','A','B','C'].map(function(x){return '<option'+(x==p.grade?' selected':'')+'>'+x+'</option>'}).join('')+'</select></td><td><button class="btn sm" onclick="convertGuest('+p.id+')">회원 전환</button> <button class="btn sm d" onclick="delP('+p.id+')">삭제</button></td></tr>'}).join('')+'</table></div>'}
 function allDates(){var o={};S.matches.forEach(function(m){o[m.date]=1});S.moves.forEach(function(v){o[v.date]=1});return Object.keys(o).sort().reverse()}
 function dopts(sel,ds){return ds.map(function(d){return '<option value="'+d+'"'+(sel==d?' selected':'')+'>'+d+'</option>'}).join('')}
 function rkCell(C,id,i){var pi=C.prev?C.prev.filter(function(x){return !isOff(P(x))}).indexOf(id):-1;if(pi<0||pi<=i)return i+1;var d=pi-i;return (i+1)+' <span style="font-size:10px;font-weight:700;color:#d00">▲'+d+'</span>'}
@@ -519,12 +549,12 @@ var SEASON='2026-12-16';
 var INITPTS=[273,223,541,70,2200,475,925,1045,341,1273,574,413,519,386,305,452,398,357,121,425,296,187,343,276,370,156,137,257,26,261,14,24,309,36,27,2,25,0,0,0,0];
 var irMsg='',INIT40='박승태 송기정 김병식 정희석 이홍석 김영근 최정훈 이건호 강민철 황두진 박동재 송성영 최경석 신성현 이남식 박대영 김경준 현성욱 최현준 윤기진 최원민 김진 홍연택 정석호 윤병우 김민석 강민석 이규창 하맹호 이동훈 김종수 박재현 이준수 배종원 정성범 손중환 이경률 김지윤 임승권 김종현'.split(' ');
 function applyInit(){var t=document.getElementById('ir_t').value,seen={},lst=[],nw=[],cv=[],G0={'최정훈':'A','이준수':'B','김종수':'C','전지욱':'C'};
-  t.split('\n').forEach(function(l){var n=l.trim().replace(/^\d+\s*[.)]?\s*/,'');if(!n||seen[n])return;seen[n]=1;
-    var p=S.players.find(function(x){return x.name==n});
-    if(!p){p={id:S.nid++,name:n,grade:G0[n]||'B',joined:td()};nw.push(n)}else if(p.guest){delete p.guest;p.joined=td();cv.push(n)}
+  t.split('\n').forEach(function(l){var n=canon(l.trim().replace(/^\d+\s*[.)]?\s*/,''));if(!n||seen[n])return;seen[n]=1;
+    var p=findByName(n);
+    if(!p){p={id:S.nid++,name:n,grade:G0[n]||'B',joined:td()};nw.push(n)}else if(p.guest){toMember(p);cv.push(n)}
     lst.push(p)});
   if(!lst.length){irMsg='이름을 입력하세요.';return draw()}
-  var rest=S.players.filter(function(x){return !seen[x.name]});
+  var rest=S.players.filter(function(x){return !seen[canon(x.name)]});
   S.players=lst.concat(rest);
   irMsg=lst.length+'명의 초기 순위를 적용했습니다.'+(nw.length?'<br>새 회원 '+nw.length+'명 등록: '+esc(nw.join(', '))+' (등급은 아래 표에서 확인하세요)':'')+(cv.length?'<br>게스트에서 회원으로: '+esc(cv.join(', ')):'')+(rest.length?'<br>목록에 없는 기존 선수 '+rest.length+'명은 이 아래 순위로 이동':'');
   save();draw()}
@@ -557,8 +587,8 @@ function brSync(b){for(var r=0;r<4;r++)for(var i=0;i<(8>>r);i++){
     var k=r+'-'+i,p=brPart(b,r,i),ok=p[0]&&p[1],mid=b.mids[k];
     if(!ok||(b.res[k]&&b.res[k]!=p[0]&&b.res[k]!=p[1]))delete b.res[k];
     if(b.res[k]){var w=b.res[k],l=w==p[0]?p[1]:p[0],m=mid?S.matches.find(function(x){return x.id==mid}):null;
-      if(m){m.w=w;m.l=l;m.date=b.date;m.fmt=b.fmt;m.score=b.sc[k]||''}
-      else{m={id:S.nid++,date:b.date,w:w,l:l,fmt:b.fmt,score:b.sc[k]||'',br:b.id,bk:k,lg:P(l).grade};S.matches.push(m);b.mids[k]=m.id}
+      if(m){var ow=m.w,ol=m.l,ogw=m.gw,ogl=m.gl;m.w=w;m.l=l;m.date=b.date;m.fmt=b.fmt;m.score=b.sc[k]||'';m.gw=((w==ow?ogw:w==ol?ogl:0)||(P(w)&&P(w).guest))?1:0;m.gl=((l==ol?ogl:l==ow?ogw:0)||(P(l)&&P(l).guest))?1:0}
+      else{m=stampM({id:S.nid++,date:b.date,w:w,l:l,fmt:b.fmt,score:b.sc[k]||'',br:b.id,bk:k,lg:P(l).grade});S.matches.push(m);b.mids[k]=m.id}
     }else if(mid){S.matches=S.matches.filter(function(x){return x.id!=mid});delete b.mids[k]}}}
 function setWin(bid,r,i,pid){var b=brList().find(function(x){return x.id==bid});if(!b||!canW)return;var k=r+'-'+i;if(b.res[k]==pid)delete b.res[k];else b.res[k]=pid;brSync(b);brSave(b);draw()}
 function setSc(bid,k,v){var b=brList().find(function(x){return x.id==bid});if(!b||!canW)return;b.sc[k]=v.trim();brSync(b);brSave(b);draw()}
@@ -642,12 +672,12 @@ function doIn(){if(!fbA)return;var pv=new firebase.auth.GoogleAuthProvider();fbA
 function doOut(){if(fbA)fbA.signOut()}
 function setUser(u){CUR=u;canW=!!(u&&u.email&&ADMINS.indexOf(u.email.toLowerCase())>=0);authUI();
   if(u&&!canW)stat('운영진 계정이 아닙니다 ('+u.email+')');else if(mode=='sync')stat(canW?'☁ 동기화됨':'☁ 조회 전용');
-  banner(mode=='empty'?1:0);migBrs();freezeGrades();if(ready)draw()}
+  banner(mode=='empty'?1:0);migBrs();freezeGrades();persistMig();if(ready)draw()}
 function initDb(){
   if(!window.firebase){stat('Firebase를 불러오지 못했습니다');ready=true;draw();return}
   firebase.initializeApp(FB_CONFIG);fbA=firebase.auth();REF=firebase.firestore().doc('app/state');REFB=firebase.firestore().collection('brackets');
   fbA.onAuthStateChanged(function(u){setUser(u)});
-  REFB.onSnapshot(function(qs){BR=qs.docs.map(function(d){return d.data()});if(ready&&!typing())draw()},function(e){stat('대진표 연결 오류: '+(e&&e.code||''))});
+  REFB.onSnapshot(function(qs){BR=qs.docs.map(function(d){return d.data()});BR.forEach(function(b){if(remapBr(b)&&canW)brWrite(b)});if(ready&&!typing())draw()},function(e){stat('대진표 연결 오류: '+(e&&e.code||''))});
   setTimeout(function(){if(!ready){ready=true;stat('연결 지연 · 저장된 데이터를 표시합니다');draw()}},9000);
   REF.onSnapshot(function(snap){
     var first=!ready;ready=true;
@@ -655,7 +685,7 @@ function initDb(){
     var j=snap.data().json,changed=(j!==lastJ);mode='sync';banner(0);
     if(changed){try{var o=JSON.parse(j);if(o&&o.players&&o.matches){S=o;fix();lastJ=j;try{localStorage.setItem(KEY,j)}catch(e){}}}catch(e){}}
     stat(canW?'☁ 동기화됨':'☁ 조회 전용');
-    migBrs();if((first||changed)&&!typing())draw();
+    migBrs();persistMig();BR.forEach(function(b){if(remapBr(b)&&canW)brWrite(b)});if((first||changed)&&!typing())draw();
   },function(e){ready=true;stat('연결 오류: '+(e&&e.code||''));draw()})
 }
 load();draw();initDb();
