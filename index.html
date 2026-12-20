@@ -465,12 +465,21 @@ function daySum(C,d){var ag={},ml=S.matches.filter(function(m){return m.date==d}
   var add=function(id,w,l,p){var o=ag[id]||(ag[id]={id:id,g:0,w:0,l:0,p:0});o.g++;o.w+=w;o.l+=l;o.p+=p};
   ml.forEach(function(m){var f=C.info[m.id]||{pw:0,pl:1};add(m.w,1,0,f.pw);add(m.l,0,1,f.pl)});
   var ar=Object.keys(ag).map(function(k){return ag[k]}).sort(function(a,b){return b.w-a.w||a.l-b.l||b.p-a.p}),cid='cd'+d;
-  return '<div id="'+cid+'" class="card wrap" style="margin:4px 0 8px"><div style="margin-bottom:4px"><b>🎾 시합결과 · '+d+'</b> <span class="mu">'+ml.length+'경기 · '+ar.length+'명</span></div><table class="ds"><tr><th>현재순위</th><th>이름</th><th>경기</th><th>승</th><th>패</th><th>득점</th></tr>'+ar.map(function(o){return '<tr><td>'+rk(C,o.id)+'</td><td class="l"><button class="pname" title="누르면 이 사람 경기가 팝업으로 뜹니다" onclick="dayPop('+o.id+',\''+d+'\')">'+pn(o.id)+'</button></td><td>'+o.g+'</td><td class="w">'+o.w+'</td><td class="ls">'+o.l+'</td><td><b>'+o.p+'</b></td></tr>'}).join('')+'</table></div>'}
-function dayPop(id,d){var C=calc(),ml=S.matches.filter(function(m){return m.date==d&&(m.w==id||m.l==id)}),w=0,l=0,pt=0;
+  return '<div id="'+cid+'" class="card wrap" style="margin:4px 0 8px"><div style="margin-bottom:4px"><b>🎾 시합결과 · '+d+'</b> <span class="mu">'+ml.length+'경기 · '+ar.length+'명</span></div><table class="ds"><tr><th>현재순위</th><th>이름</th><th>경기</th><th>승</th><th>패</th><th>득점</th></tr>'+ar.map(function(o){return '<tr><td>'+rk(C,o.id)+'</td><td class="l"><button class="pname" title="누르면 이 사람 경기가 팝업으로 뜹니다" onclick="dayPop(this,'+o.id+',\''+d+'\')">'+pn(o.id)+'</button></td><td>'+o.g+'</td><td class="w">'+o.w+'</td><td class="ls">'+o.l+'</td><td><b>'+o.p+'</b></td></tr>'}).join('')+'</table></div>'}
+function dayPop(el,id,d){var old=document.getElementById('daypop');if(old){var same=old.dataset.k==id+'|'+d;old.remove();if(same)return}
+  var C=calc(),ml=S.matches.filter(function(m){return m.date==d&&(m.w==id||m.l==id)}),w=0,l=0,pt=0;
   ml=ml.filter(function(m){return m.w==id}).concat(ml.filter(function(m){return m.w!=id}));
   var rows=ml.map(function(m){var f=C.info[m.id]||{pw:0,pl:1},win=m.w==id;if(win){w++;pt+=f.pw}else{l++;pt+=f.pl}
     return '<div class="m"><span class="p"><span class="w">'+pn(m.w)+'</span> <span class="mu">승 +'+f.pw+'</span> · <span class="ls">'+pn(m.l)+'</span> <span class="mu">+'+f.pl+'</span> <span class="mu">'+m.fmt+'게임'+(m.score?' · '+esc(m.score):'')+'</span></span></div>'}).join('');
-  ovl('<div class="card" style="max-width:520px;margin:8vh auto 0;text-align:left;color:var(--tx)"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:17px">'+pn(id)+' · '+d+'</b><button class="btn sm" onclick="closeO()">닫기</button></div><div class="mu" style="margin:4px 0 6px">'+ml.length+'경기 · '+w+'승 '+l+'패 · 득점 '+pt+'</div>'+(rows||'<span class="mu">경기 기록이 없습니다.</span>')+'</div>')}
+  var p=document.createElement('div');p.id='daypop';p.dataset.k=id+'|'+d;p.className='card';
+  p.style.cssText='position:absolute;z-index:99;width:min(92vw,420px);text-align:left;color:var(--tx);box-shadow:0 8px 28px rgba(0,0,0,.28)';
+  p.innerHTML='<div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:17px">'+pn(id)+' · '+d+'</b><button class="btn sm" onclick="document.getElementById(\'daypop\').remove()">닫기</button></div><div class="mu" style="margin:4px 0 6px">'+ml.length+'경기 · '+w+'승 '+l+'패 · 득점 '+pt+'</div>'+(rows||'<span class="mu">경기 기록이 없습니다.</span>');
+  document.body.appendChild(p);
+  var r=el.getBoundingClientRect(),pw=p.offsetWidth,ph=p.offsetHeight;
+  var x=Math.min(Math.max(8,r.left+window.scrollX),window.scrollX+document.documentElement.clientWidth-pw-8);
+  var y=r.top+window.scrollY-ph-8;if(y<window.scrollY+8)y=r.bottom+window.scrollY+8;
+  p.style.left=x+'px';p.style.top=y+'px';
+  setTimeout(function(){document.addEventListener('click',function h(e){if(!p.contains(e.target)){p.remove();document.removeEventListener('click',h)}})},0)}
 function rkTd(C,id,i){var pi=C.prev?C.prev.filter(function(x){return !isOff(P(x))}).indexOf(id):-1;return pi>i?' style="background:#ffeb00;color:#000"':''}
 function fnote(C){var ld=C.dates[C.dates.length-1],it=C.proL.filter(function(x){return x.d==ld});if(!it.length)return '';return '<div style="font-size:12px;font-weight:600;margin:6px 2px 0">'+it.map(function(x){return '*'+esc(x.w)+' '+esc(x.l)+' 2승'}).join('<br>')+'</div>'}
 function rankGraph(C,id){
