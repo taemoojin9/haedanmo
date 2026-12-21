@@ -225,7 +225,12 @@ function sihapView(){
   if(!sihapData){loadSihap();return '<div class="card mu">대회 목록 불러오는 중…</div>'}
   var ts=(sihapData.tournaments||[]).filter(function(t){return (t.endDate||t.date)>=dt}).sort(function(a,b){var ea=a.date<dt?dt:a.date,eb=b.date<dt?dt:b.date;return ea<eb?-1:ea>eb?1:((a.endDate||a.date)<(b.endDate||b.date)?-1:(a.endDate||a.date)>(b.endDate||b.date)?1:0)});
   var h='<div class="card"><b>🎾</b> <span class="mu">부산에서 200km 이내 단식 및 복식대회</span></div>';
-  if(!ts.length)return h+'<div class="card mu">예정된 대회가 없습니다.</div>';
+  var upd='';
+  if(sihapData.updatedAt){
+    var u=String(sihapData.updatedAt),ud=new Date(/Z$|[+-]\d\d:\d\d$/.test(u)?u:u+'Z');
+    if(!isNaN(ud))upd='<div class="mu" style="text-align:center;padding:12px 0 4px;font-size:13px">마지막 업데이트: '+ud.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})+'</div>';
+  }
+  if(!ts.length)return h+'<div class="card mu">예정된 대회가 없습니다.</div>'+upd;
   var wd=['일','월','화','수','목','금','토'];
   ts.forEach(function(t){
     var d=new Date(t.date+'T00:00:00'),dd=Math.round((d-new Date(dt+'T00:00:00'))/864e5);
@@ -244,7 +249,7 @@ function sihapView(){
         +'</div>':'')
       +'</div>';
   });
-  return h;
+  return h+upd;
 }
 
 function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오는 중…</div>';
