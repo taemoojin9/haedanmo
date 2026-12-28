@@ -386,7 +386,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
 }
 function draw(){
   var RO=['intro','sihap','award','rank','rule','acct','log','h2h','per','trn'];if(WANT&&(canW||RO.indexOf(WANT)>=0)){tab=WANT;WANT=''}if(!canW&&RO.indexOf(tab)<0)tab='intro';
-  document.getElementById('nav').innerHTML=TABS.filter(function(t){return canW||(t[0]=='join'&&canMake())||RO.indexOf(t[0])>=0}).map(function(t){return '<button class="'+(t[0]==tab?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
+  document.getElementById('nav').innerHTML=TABS.filter(function(t){return t[0]=='acct'?!!CUR:canW||(t[0]=='join'&&canMake())||RO.indexOf(t[0])>=0}).map(function(t){return '<button class="'+(t[0]==tab?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
   var d=document.getElementById('f_d');if(d)dt=d.value;
   document.getElementById('main').innerHTML=view();var gs=document.getElementById('gscr');if(gs)gs.scrollLeft=gs.scrollWidth
 }
