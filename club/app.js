@@ -99,11 +99,21 @@ function rankView() {
 
 function memberView() {
   if (!ready) return '<div class="empty">명단을 불러오지 못했습니다.</div>';
+  var u = Auth.user(), admin = !!u && u.role === 'admin' && !!members;
+  var joined = {}, others = [];
+  if (admin) members.forEach(function (m) {
+    var who = S.players.filter(function (p) { return !p.guest && dn(p.name) === String(m.name).trim(); })[0];
+    if (who) joined[who.id] = m; else if (m.uid !== u.uid) others.push(m);
+  });
   var list = roster().filter(function (p) { return statusOf(p) === filter && dn(p.name).indexOf(query) >= 0; });
-  var head = '<div class="sec"><span>' + filter + '</span><span>' + list.length + '명</span></div>';
+  var head = '<div class="sec"><span>' + filter + (admin ? ' · 앱 가입 ' + list.filter(function (p) { return joined[p.id]; }).length + '명' : '') + '</span><span>' + list.length + '명</span></div>';
   return head + (list.map(function (p) {
-    return '<div class="row"><span class="g">' + p.grade + '</span><span class="grow">' + esc(dn(p.name)) + '</span><span class="sub">' + statusOf(p) + '</span></div>';
+    var m = joined[p.id];
+    return '<div class="row"><span class="g">' + p.grade + '</span><span class="grow">' + esc(dn(p.name)) + (m ? '<span class="app">앱 · ' + ROLE[m.role] + '</span>' : '') + '</span><span class="sub">' + statusOf(p) + '</span></div>';
   }).join('') || '<div class="empty">해당하는 사람이 없습니다.</div>') +
+    (others.length ? '<div class="sec"><span>명단에 없는 이름으로 가입</span><span>' + others.length + '명</span></div>' + others.map(function (m) {
+      return '<div class="row"><span class="grow">' + esc(m.name || '이름 없음') + '<span class="app">앱 · ' + ROLE[m.role] + '</span></span></div>';
+    }).join('') : '') +
     '<div class="empty sub">명단·등급·상태는 해단모 사이트에서 고치면 여기에 반영됩니다.</div>';
 }
 
@@ -344,7 +354,16 @@ function loadWaiting() {
   if (!CONFIG.login || !u || (u.role !== 'admin' && u.role !== 'manager')) { waiting = []; return; }
   Auth.pending().then(function (list) { waiting = list; drawMe(); if (account) drawMain(); }, function () {});
 }
-addEventListener('visibilitychange', function () { if (!document.hidden) loadWaiting(); });
+// 다른 곳에서 바꾼 권한이 바로 적용되게, 앱으로 돌아올 때마다 다시 읽는다
+addEventListener('visibilitychange', function () {
+  if (document.hidden || !CONFIG.login || !Auth.user()) return;
+  Auth.resume().then(function () {
+    var u = Auth.user();
+    if (!u || u.role === 'pending') Store.disconnect();
+    if (!canEdit()) { form = null; payForm = null; review = null; editDues = false; }
+    loadWaiting(); draw(); connect();
+  }, function () { loadWaiting(); });
+});
 
 function drawMain() {
   var site = !account && !!SITE_PAGES[tab];
@@ -415,7 +434,9 @@ var actions = {
   group: function (v) { var t = TABS.filter(function (x) { return x[0] === v; })[0]; actions.tab(lastPage[v] || t[1][0]); },
   tab: function (v) {
     var at = v === 'dues' ? duesStart() : td().slice(0, 7);
-    year = +at.slice(0, 4); month = +at.slice(5); tab = v; lastPage[groupOf(v)[0]] = v; account = false; review = null; notice = ''; editDues = false; form = null; confirmId = null; payForm = null; scrollTo(0, 0); },
+    year = +at.slice(0, 4); month = +at.slice(5); tab = v; lastPage[groupOf(v)[0]] = v; account = false; review = null; notice = ''; editDues = false; form = null; confirmId = null; payForm = null; scrollTo(0, 0);
+    if (v === 'member') loadMembers();
+  },
   sort: function (v) {
     if (rankSort.c === v) rankSort.d = -rankSort.d;
     else rankSort = { c: v, d: v === 'rank' || v === 'grade' || v === 'name' ? 1 : -1 };
@@ -509,6 +530,7 @@ $('nav').insertAdjacentHTML('beforeend', TABS.map(function (t) {
 }).join(''));
 $('version').textContent = VERSION;
 if (CONFIG.home) { $('home').href = CONFIG.home; $('home').hidden = false; }
+if (tab === 'dues') { year = +duesStart().slice(0, 4); month = +duesStart().slice(5); }
 load();
 Store.onStatus(function (text) { $('status').textContent = text; if (/다시|못했/.test(text)) { notice = text; draw(); } });
 if (CONFIG.login) Auth.resume().then(function () {
