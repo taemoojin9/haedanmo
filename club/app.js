@@ -476,7 +476,7 @@ function draw() {
   // '가입 승인'은 관리자·임원에게만 보인다
   var pages = groupOf(tab)[1].filter(function (p) { return p !== 'approve' || canApprove(); });
   $('title').textContent = titleOf(tab);
-  $('pages').innerHTML = pages.length > 1 ? pages.map(function (p) { return '<button data-act="tab" data-v="' + p + '" class="' + (p === tab ? 'on' : '') + '">' + titleOf(p) + (p === 'approve' && waiting.length ? ' ' + waiting.length : '') + '</button>'; }).join('') : '';
+  $('pages').innerHTML = pages.length > 1 ? pages.map(function (p) { return '<button data-act="tab" data-v="' + p + '" class="' + (p === tab ? 'on' : '') + '">' + titleOf(p) + '</button>'; }).join('') : '';
   $('pages').hidden = pages.length < 2 || account;
   $('tools').innerHTML = tools();
   $('tools').hidden = account || !$('tools').innerHTML;
