@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#083821">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="해단모 클럽">
+<title>해단모 클럽</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <div class="title"><a id="home" aria-label="해단모 홈으로" hidden>‹</a><h1 id="title">랭킹</h1><span id="status"></span><button id="me" data-act="account" hidden></button></div>
+  <div class="tools" id="tools"></div>
+</header>
+<main id="main"></main>
+<nav id="nav"><i id="pill"></i></nav>
+<div id="version"></div>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script src="rank.js"></script>
+<script src="store.js"></script>
+<script src="parse.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

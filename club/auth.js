@@ -1,0 +1,162 @@
+// 로그인: Firebase 기본 기능만 쓴다(서버 없음, 무료 요금제).
+// 아이디 가입은 Firebase의 이메일/비밀번호를 쓰고, 아이디 뒤에 내부용 주소를 붙인다.
+var Auth = (function () {
+  var KEY = 'haedanmo-club-auth', DOMAIN = '@id.haedanmo.invalid';
+  var IDP = 'https://identitytoolkit.googleapis.com/v1/accounts:';
+  var native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.login;
+  var user = null; // { uid, name, role }
+  var token = '', expires = 0;
+  var BASE = 'https://firestore.googleapis.com/v1/projects/' + CONFIG.projectId + '/databases/(default)/documents/';
+  var ADMIN = 'taemoojin9@gmail.com'; // 화면 표시용. 실제 권한은 저장 규칙이 정한다
+  try { user = (JSON.parse(localStorage.getItem(KEY)) || {}).user || null; } catch (e) {}
+
+  var MESSAGES = {
+    EMAIL_EXISTS: '이미 있는 아이디입니다.',
+    INVALID_LOGIN_CREDENTIALS: '아이디나 비밀번호가 맞지 않습니다.',
+    TOO_MANY_ATTEMPTS_TRY_LATER: '시도가 많았습니다. 잠시 뒤에 해 주세요.',
+    OPERATION_NOT_ALLOWED: '아직 가입을 받지 않습니다.',
+    WEAK_PASSWORD: '비밀번호를 8자 이상으로 해 주세요.'
+  };
+
+  async function post(url, body, type) {
+    var r = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': type || 'application/json' },
+      body: type ? new URLSearchParams(body).toString() : JSON.stringify(body)
+    });
+    var j = await r.json();
+    if (!r.ok) {
+      var code = String(j.error && j.error.message || r.status).split(' ')[0];
+      throw new Error(MESSAGES[code] || '로그인하지 못했습니다.');
+    }
+    return j;
+  }
+  function claims(idToken) {
+    var b = atob(idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'));
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(b, function (c) { return c.charCodeAt(0); })));
+  }
+
+  // users/{uid}를 읽고, 처음이면 '승인 대기'로 만든다
+  async function profile(idToken, refreshToken, name) {
+    var c = claims(idToken), uid = c.user_id;
+    token = idToken; expires = Date.now() + 50 * 60 * 1000;
+    var base = BASE + 'users';
+    var headers = { Authorization: 'Bearer ' + idToken, 'Content-Type': 'application/json' };
+    var r = await fetch(base + '/' + encodeURIComponent(uid), { headers: headers });
+    if (r.status === 404) {
+      r = await fetch(base + '?documentId=' + encodeURIComponent(uid), {
+        method: 'POST', headers: headers,
+        body: JSON.stringify({ fields: { name: { stringValue: name || claims(idToken).name || '' }, role: { stringValue: 'pending' } } })
+      });
+    }
+    if (!r.ok) throw new Error('회원 정보를 읽지 못했습니다.');
+    var f = (await r.json()).fields || {};
+    user = { uid: uid, name: f.name && f.name.stringValue || '', role: f.role && f.role.stringValue || 'pending' };
+    if (c.email === ADMIN && c.email_verified) user.role = 'admin';
+    localStorage.setItem(KEY, JSON.stringify({ refresh: refreshToken, user: user }));
+  }
+
+  function emailOf(id) {
+    id = String(id).trim().toLowerCase();
+    if (!/^[a-z0-9_.]{4,20}$/.test(id) || /^\.|\.$|\.\./.test(id)) throw new Error('아이디는 영문 소문자·숫자 4~20자입니다.');
+    return id + DOMAIN;
+  }
+
+  // ---------- 구글 ----------
+  function random() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(32)), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+  // 아이폰: 시스템 로그인 창 + PKCE (앱 안 웹 화면에서는 구글이 로그인을 막는다)
+  async function googleNative() {
+    var scheme = CONFIG.googleIOSClientId.split('.').reverse().join('.');
+    var redirect = scheme + ':/oauth', verifier = random(), state = random();
+    var hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    var challenge = btoa(String.fromCharCode.apply(null, new Uint8Array(hash))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    var back = await native.postMessage({
+      scheme: scheme,
+      url: 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+        client_id: CONFIG.googleIOSClientId, redirect_uri: redirect, response_type: 'code',
+        scope: 'openid email profile', code_challenge: challenge, code_challenge_method: 'S256', state: state
+      })
+    });
+    var q = new URL(back).searchParams;
+    if (q.get('state') !== state || !q.get('code')) throw new Error('cancel');
+    var t = await post('https://oauth2.googleapis.com/token', {
+      client_id: CONFIG.googleIOSClientId, code: q.get('code'), code_verifier: verifier,
+      redirect_uri: redirect, grant_type: 'authorization_code'
+    }, 'application/x-www-form-urlencoded');
+    var f = await post(IDP + 'signInWithIdp?key=' + CONFIG.apiKey,
+      { postBody: 'id_token=' + t.id_token + '&providerId=google.com', requestUri: 'http://localhost', returnSecureToken: true });
+    await profile(f.idToken, f.refreshToken, f.displayName);
+  }
+  // 웹: Firebase 팝업. 누를 때 바로 열 수 있게 미리 불러 둔다
+  function loadSdk() {
+    return ['app', 'auth'].reduce(function (chain, part) {
+      return chain.then(function () {
+        return new Promise(function (ok, fail) {
+          var s = document.createElement('script');
+          s.src = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-' + part + '-compat.js';
+          s.onload = ok; s.onerror = fail;
+          document.head.appendChild(s);
+        });
+      });
+    }, Promise.resolve()).then(function () { firebase.initializeApp({ apiKey: CONFIG.apiKey, authDomain: CONFIG.authDomain, projectId: CONFIG.projectId }); });
+  }
+  if (CONFIG.login && !native) loadSdk().catch(function () {});
+  async function googleWeb() {
+    if (!window.firebase || !firebase.apps.length) throw new Error('잠시 뒤에 다시 눌러 주세요.');
+    var r = await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider());
+    await profile(await r.user.getIdToken(), r.user.refreshToken, r.user.displayName);
+  }
+
+  async function refresh() {
+    var s = {};
+    try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+    if (!s.refresh) return false;
+    var t = await post('https://securetoken.googleapis.com/v1/token?key=' + CONFIG.apiKey,
+      { grant_type: 'refresh_token', refresh_token: s.refresh }, 'application/x-www-form-urlencoded');
+    await profile(t.id_token, t.refresh_token);
+    return true;
+  }
+  // 로그인한 사람의 권한으로 저장소를 부른다
+  async function api(path, method, body) {
+    if (Date.now() > expires && !(await refresh())) throw new Error('로그인이 필요합니다.');
+    return fetch(BASE + path, {
+      method: method || 'GET', cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  }
+
+  return {
+    api: api,
+    members: async function () {
+      var r = await api('users?pageSize=300');
+      if (!r.ok) throw new Error('가입자 목록을 읽지 못했습니다.');
+      return ((await r.json()).documents || []).map(function (d) {
+        var f = d.fields || {};
+        return { uid: d.name.split('/').pop(), name: f.name && f.name.stringValue || '', role: f.role && f.role.stringValue || 'pending' };
+      });
+    },
+    setRole: async function (uid, role) {
+      var r = await api('users/' + encodeURIComponent(uid) + '?updateMask.fieldPaths=role', 'PATCH', { fields: { role: { stringValue: role } } });
+      if (!r.ok) throw new Error('바꾸지 못했습니다.');
+    },
+    user: function () { return user; },
+    canGoogle: function () { return !native || !!CONFIG.googleIOSClientId; },
+    logout: function () { user = null; token = ''; expires = 0; localStorage.removeItem(KEY); if (window.firebase && firebase.apps.length) firebase.auth().signOut(); },
+    google: function () { return native ? googleNative() : googleWeb(); },
+    signIn: async function (id, password) {
+      var t = await post(IDP + 'signInWithPassword?key=' + CONFIG.apiKey, { email: emailOf(id), password: password, returnSecureToken: true });
+      await profile(t.idToken, t.refreshToken, t.displayName);
+    },
+    signUp: async function (id, password, name) {
+      var email = emailOf(id);
+      if (password.length < 8) throw new Error(MESSAGES.WEAK_PASSWORD);
+      if (!name.trim()) throw new Error('이름을 적어 주세요.');
+      var t = await post(IDP + 'signUp?key=' + CONFIG.apiKey, { email: email, password: password, returnSecureToken: true });
+      await profile(t.idToken, t.refreshToken, name.trim());
+    },
+    // 앱을 열 때 권한을 새로 읽는다
+    resume: refresh
+  };
+})();
