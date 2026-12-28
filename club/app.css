@@ -88,3 +88,5 @@ header .tools #courtDate{flex:none;width:142px;text-align:center;font-size:14px;
 header .tools button.arrow{font-size:30px;line-height:1;min-width:60px;height:44px;padding:0 0 4px}
 header .tools:has(#courtDate){justify-content:center}
 header .tools .wday{flex:none;font-size:15px;min-width:46px}
+header #me{font-size:18px;font-weight:700}
+header #me .badge{font-size:12px}

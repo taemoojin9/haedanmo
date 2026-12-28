@@ -11,12 +11,14 @@ var TABS = [
   ['랭킹', ['rank'], '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/>'],
   ['기록', ['log', 'per', 'h2h'], '<path d="M5 6h14M5 12h14M5 18h9"/>'],
   ['대회', ['sihap', 'trn', 'award'], '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>'],
-  ['회원', ['member', 'approve', 'rule'], '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6"/>'],
+  ['회원', ['member', 'rule', 'approve'], '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6"/>'],
   ['회계', ['dues', 'book'], '<path d="M5 4h13a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/>']
 ];
 // 빈 코트 조회는 앱에서만 된다 (브라우저는 송정 사이트를 직접 읽지 못한다)
 var lastPage = {};
 function isAdmin() { var u = Auth.user(); return !!u && u.role === 'admin'; }
+// 가입 승인: 관리자는 모든 권한을 정하고, 임원은 신청을 '회원'으로 승인만 한다
+function canApprove() { var u = Auth.user(); return !!u && (u.role === 'admin' || u.role === 'manager'); }
 function groupOf(page) { return TABS.filter(function (t) { return t[1].indexOf(page) >= 0; })[0]; }
 var CATS = { in: ['찬조', '입회비', '게스트비', '기타'], out: ['회식', '월례대회 상금', '코트·공', '비품', '기타'] };
 
@@ -302,7 +304,7 @@ function accountView() {
   var u = Auth.user();
   var err = '<div class="sub warn" id="err"></div>';
   if (u) return '<div class="sum"><div class="sub">' + ROLE[u.role] + '</div><div class="big">' + esc(u.name || '이름 없음') + '</div></div>' +
-    (u.role === 'pending' ? '<div class="empty sub">관리자가 승인하면 회비·장부를 볼 수 있습니다.</div>' : '') + (u.role === 'admin' ? membersView() : '') + (u.role === 'manager' ? waitingView() : '') +
+    (u.role === 'pending' ? '<div class="empty sub">관리자가 승인하면 회비·장부를 볼 수 있습니다.</div>' : '') + (canApprove() ? membersView() : '') +
     '<button class="logout" data-act="logout">로그아웃</button>';
   return '<div class="seg"><button data-act="mode" data-v="in" class="' + (signup ? '' : 'on') + '">로그인</button><button data-act="mode" data-v="up" class="' + (signup ? 'on' : '') + '">처음 가입</button></div>' +
     (signup ? '<label>이름 (해단모에 등록된 이름)</label><input id="uname" autocomplete="name">' : '') +
@@ -326,27 +328,23 @@ function membersView() {
   if (!members) return '<div class="empty sub">가입자를 불러오는 중…</div>';
   var me = Auth.user().uid;
   var list = members.filter(function (m) { return m.uid !== me && m.role !== 'admin'; }).sort(function (a, b) { return (a.role === 'pending' ? 0 : 1) - (b.role === 'pending' ? 0 : 1); });
-  if (!list.length) return '<div class="empty sub">아직 가입한 사람이 없습니다.</div>';
+  var choices = isAdmin() ? ['pending', 'member', 'manager'] : ['pending', 'member'];
+  if (!list.length) return '<div class="empty sub">' + (isAdmin() ? '아직 가입한 사람이 없습니다.' : '새 가입 신청이 없습니다.') + '</div>' + (roleNote ? '<div class="sub note">' + esc(roleNote) + '</div>' : '');
   return '<div class="sec"><span>가입자 권한</span><span>' + list.length + '명</span></div>' + list.map(function (m) {
     var pick = roleDraft[m.uid] || m.role;
     return '<div class="row"><span class="grow">' + esc(m.name || '이름 없음') + '<div class="sub">현재 ' + ROLE[m.role] + '</div></span>' +
-      '<select class="role' + (pick !== m.role ? ' changed' : '') + '" data-uid="' + esc(m.uid) + '" aria-label="권한">' + ['pending', 'member', 'manager'].map(function (r) {
+      '<select class="role' + (pick !== m.role ? ' changed' : '') + '" data-uid="' + esc(m.uid) + '" aria-label="권한">' + choices.map(function (r) {
         return '<option value="' + r + '"' + (r === pick ? ' selected' : '') + '>' + ROLE[r] + '</option>';
       }).join('') + '</select></div>';
   }).join('') + (roleNote ? '<div class="sub note">' + esc(roleNote) + '</div>' : '') +
     '<button class="primary" data-act="saveRoles"' + (Object.keys(roleDraft).length ? '' : ' disabled') + '>저장</button>';
 }
-function waitingView() {
-  if (!waiting.length) return '<div class="empty sub">새 가입 신청이 없습니다.</div>';
-  return '<div class="sec"><span>가입 신청</span><span>' + waiting.length + '건</span></div>' + waiting.map(function (m) {
-    return '<div class="row"><span class="grow">' + esc(m.name || '이름 없음') + '<div class="sub">승인은 관리자가 합니다</div></span></div>';
-  }).join('');
-}
 function loadMembers() {
   loadWaiting();
   var u = Auth.user();
-  if (!u || u.role !== 'admin') return;
-  Auth.members().then(function (list) { members = list; draw(); }, function () { members = []; draw(); });
+  if (!canApprove()) return;
+  var read = u.role === 'admin' ? Auth.members() : Auth.pending().then(function (list) { return list.map(function (m) { return { uid: m.uid, name: m.name, role: 'pending' }; }); });
+  read.then(function (list) { members = list; draw(); }, function () { members = []; draw(); });
 }
 function drawMe() {
   var u = Auth.user();
@@ -376,11 +374,11 @@ function drawMain() {
   $('main').hidden = site;
   if (!CONFIG.moneyOnly) Site.show(site ? tab : '');
   if (site) return;
-  $('main').innerHTML = account ? accountView() : { approve: function () { return isAdmin() ? membersView() : '<div class="empty">관리자만 볼 수 있습니다.</div>'; }, rank: rankView, member: memberView, dues: duesView, book: bookView, court: function () { return Courts.view(); } }[tab]();
+  $('main').innerHTML = account ? accountView() : { approve: function () { return canApprove() ? membersView() : '<div class="empty">관리자와 임원만 볼 수 있습니다.</div>'; }, rank: rankView, member: memberView, dues: duesView, book: bookView, court: function () { return Courts.view(); } }[tab]();
 }
 function draw() {
-  // '가입 승인'은 관리자에게만 보인다
-  var pages = groupOf(tab)[1].filter(function (p) { return p !== 'approve' || isAdmin(); });
+  // '가입 승인'은 관리자·임원에게만 보인다
+  var pages = groupOf(tab)[1].filter(function (p) { return p !== 'approve' || canApprove(); });
   $('title').textContent = TITLES[tab];
   $('pages').innerHTML = pages.length > 1 ? pages.map(function (p) { return '<button data-act="tab" data-v="' + p + '" class="' + (p === tab ? 'on' : '') + '">' + TITLES[p] + (p === 'approve' && waiting.length ? ' ' + waiting.length : '') + '</button>'; }).join('') : '';
   $('pages').hidden = pages.length < 2 || account;
