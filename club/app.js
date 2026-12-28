@@ -56,7 +56,7 @@ function load() {
   try { var c = localStorage.getItem(CACHE); if (c) { apply(c); if (!CONFIG.moneyOnly) Site.data(c); } } catch (e) {}
   $('status').textContent = '불러오는 중…';
   draw();
-  fetch(RANK_URL, { cache: 'no-store' })
+  return fetch(RANK_URL, { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (d) {
       var json = d.fields.json.stringValue;
@@ -633,6 +633,52 @@ var actions = {
   ask: function (v, id) { confirmId = id; },
   del: function (v, id) { Store.remove(id); confirmId = null; }
 };
+
+// 화면을 아래로 당기면 새로고침. 틀(site.html) 안에서 당긴 거리는 메시지로 받는다.
+var PULL = 70, pulling = false, pullFrom = null, pullDist = 0;
+// 입력하던 것이 있으면 다시 그리지 않는다
+function pullBlocked() {
+  return pulling || account || !!(form || payForm || review || editDues || newP) ||
+    Object.keys(statusDraft).length + Object.keys(roleDraft).length + Object.keys(playerDraft).length > 0;
+}
+function pullMove(dy, end) {
+  var el = $('pull');
+  if (pullBlocked()) { if (!pulling) el.hidden = true; return; }
+  if (!end) {
+    pullDist = dy;
+    el.hidden = dy < 12;
+    el.textContent = dy < PULL ? '↓ 당겨서 새로고침' : '↑ 놓으면 새로고침';
+    el.style.top = (document.querySelector('header').offsetHeight + 8) + 'px';
+    return;
+  }
+  var go = pullDist >= PULL;
+  pullDist = 0;
+  if (go) refreshAll(); else el.hidden = true;
+}
+function refreshAll() {
+  var el = $('pull');
+  pulling = true; el.hidden = false; el.textContent = '새로고침 중…';
+  var jobs = [load(), new Promise(function (done) { setTimeout(done, 600); })];
+  if (!CONFIG.moneyOnly) Site.reload();
+  var u = CONFIG.login && Auth.user();
+  if (u) jobs.push(Auth.resume().then(function () { loadWaiting(); if (tab === 'approve') loadMembers(); return connect(); }));
+  var finish = function () { pulling = false; el.hidden = true; };
+  Promise.all(jobs).then(finish, finish);
+}
+addEventListener('touchstart', function (e) {
+  pullFrom = e.touches.length === 1 && scrollY <= 0 && !e.target.closest('input,textarea,select,header,nav') ? e.touches[0] : null;
+}, { passive: true });
+addEventListener('touchmove', function (e) {
+  if (!pullFrom) return;
+  var dx = e.touches[0].clientX - pullFrom.clientX, dy = e.touches[0].clientY - pullFrom.clientY;
+  pullMove(dy > Math.abs(dx) ? dy : 0);
+}, { passive: true });
+['touchend', 'touchcancel'].forEach(function (name) {
+  addEventListener(name, function () { if (pullFrom) pullMove(0, true); pullFrom = null; }, { passive: true });
+});
+addEventListener('message', function (e) {
+  if (e.source === $('site').contentWindow && e.data.type === 'pull') pullMove(Number(e.data.dy) || 0, !!e.data.end);
+});
 
 document.addEventListener('click', function (e) {
   var el = e.target.closest('[data-act]');
