@@ -36,7 +36,7 @@ var Site = (function () {
       version++; sync();
     } catch (e) {}
   }
-  function canMake() { var u = Auth.user(); return !!u && (u.role === 'manager' || u.role === 'admin'); }
+  function canMake() { var u = Auth.user(); return !!u && (u.role === 'manager' || u.role === 'treasurer' || u.role === 'admin'); }
   function send(m) { frame.contentWindow.postMessage(m, '*'); }
   function sync() {
     if (!loaded || !page) return;

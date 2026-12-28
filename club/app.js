@@ -17,8 +17,11 @@ var TABS = [
 // 빈 코트 조회는 앱에서만 된다 (브라우저는 송정 사이트를 직접 읽지 못한다)
 var lastPage = {};
 function isAdmin() { var u = Auth.user(); return !!u && u.role === 'admin'; }
+// 총무는 임원 가운데 회비·장부를 입력하는 사람. 가입 승인·대진표는 모든 임원이 한다
+function isStaff(u) { return u.role === 'manager' || u.role === 'treasurer'; }
+function keepsBooks(u) { return u.role === 'admin' || u.role === 'treasurer'; }
 // 가입 승인: 관리자는 모든 권한을 정하고, 임원은 신청을 '회원'으로 승인만 한다
-function canApprove() { var u = Auth.user(); return !!u && (u.role === 'admin' || u.role === 'manager'); }
+function canApprove() { var u = Auth.user(); return !!u && (u.role === 'admin' || isStaff(u)); }
 function groupOf(page) { return TABS.filter(function (t) { return t[1].indexOf(page) >= 0; })[0]; }
 var CATS = { in: ['찬조', '입회비', '게스트비', '기타'], out: ['회식', '월례대회 상금', '코트·공', '비품', '기타'] };
 
@@ -125,7 +128,7 @@ function memberView() {
 
 // 회비·장부: 로그인을 켠 뒤에는 승인된 회원이 보고, 임원·관리자가 고친다
 function canView() { var u = Auth.user(); return !CONFIG.login || !!u && u.role !== 'pending' && Store.ready(); }
-function canEdit() { var u = Auth.user(); return !CONFIG.login || !!u && (u.role === 'manager' || u.role === 'admin') && Store.ready(); }
+function canEdit() { var u = Auth.user(); return !CONFIG.login || !!u && keepsBooks(u) && Store.ready(); }
 function lockedView() {
   var u = Auth.user();
   if (checking) return '<div class="empty">로그인 확인 중…</div>';
@@ -136,7 +139,7 @@ function lockedView() {
 async function connect() {
   var u = Auth.user();
   if (!u || u.role === 'pending') return;
-  try { await Store.connect(u.role === 'manager' || u.role === 'admin'); syncNote = ''; }
+  try { await Store.connect(keepsBooks(u)); syncNote = ''; }
   catch (e) { syncNote = '공유 자료를 불러오지 못했습니다.'; }
   draw();
 }
@@ -299,7 +302,7 @@ function tools() {
 }
 
 // ---------- 로그인 ----------
-var ROLE = { pending: '승인 대기', member: '회원', manager: '임원', admin: '관리자' };
+var ROLE = { pending: '승인 대기', member: '회원', manager: '임원', treasurer: '총무', admin: '관리자' };
 function accountView() {
   var u = Auth.user();
   var err = '<div class="sub warn" id="err"></div>';
@@ -328,7 +331,7 @@ function membersView() {
   if (!members) return '<div class="empty sub">가입자를 불러오는 중…</div>';
   var me = Auth.user().uid;
   var list = members.filter(function (m) { return m.uid !== me && m.role !== 'admin'; }).sort(function (a, b) { return (a.role === 'pending' ? 0 : 1) - (b.role === 'pending' ? 0 : 1); });
-  var choices = isAdmin() ? ['pending', 'member', 'manager'] : ['pending', 'member'];
+  var choices = isAdmin() ? ['pending', 'member', 'manager', 'treasurer'] : ['pending', 'member'];
   if (!list.length) return '<div class="empty sub">' + (isAdmin() ? '아직 가입한 사람이 없습니다.' : '새 가입 신청이 없습니다.') + '</div>' + (roleNote ? '<div class="sub note">' + esc(roleNote) + '</div>' : '');
   return '<div class="sec"><span>가입자 권한</span><span>' + list.length + '명</span></div>' + list.map(function (m) {
     var pick = roleDraft[m.uid] || m.role;
@@ -349,13 +352,13 @@ function loadMembers() {
 function drawMe() {
   var u = Auth.user();
   $('me').hidden = !CONFIG.login;
-  var n = u && (u.role === 'admin' || u.role === 'manager') ? waiting.length : 0;
+  var n = canApprove() ? waiting.length : 0;
   $('me').innerHTML = esc(u ? (u.name || ROLE[u.role]) : '로그인') + (n ? '<span class="badge">가입 신청 ' + n + '</span>' : '');
 }
 // 관리자·임원에게 새 가입 신청을 알린다
 function loadWaiting() {
   var u = Auth.user();
-  if (!CONFIG.login || !u || (u.role !== 'admin' && u.role !== 'manager')) { waiting = []; return; }
+  if (!CONFIG.login || !canApprove()) { waiting = []; return; }
   Auth.pending().then(function (list) { waiting = list; if (account || tab === 'approve') drawMain(); else drawMe(); if (tab === 'member') draw(); }, function () {});
 }
 // 다른 곳에서 바꾼 권한이 바로 적용되게, 앱으로 돌아올 때마다 다시 읽는다

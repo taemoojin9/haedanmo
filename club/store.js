@@ -43,7 +43,7 @@ var Store = (function () {
   // paid[YYYY-MM][선수id] = { amount, date }
   return {
     onStatus: function (f) { listener = f; },
-    // 승인된 회원은 읽고, 임원·관리자는 쓴다. 저장소가 비어 있으면 그 기기의 자료로 시작한다
+    // 승인된 회원은 읽고, 총무·관리자는 쓴다. 저장소가 비어 있으면 그 기기의 자료로 시작한다
     connect: async function (write) {
       cloud = { version: '', write: write };
       try {

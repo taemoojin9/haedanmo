@@ -11,7 +11,7 @@ var SITE_TABS=[['intro','소개'],['sihap','시합날'],['award','입상'],['ran
   header.insertBefore(site, title.nextSibling);
   header.insertBefore($('nav'), site.nextSibling);
   function tabs() {
-    var u = Auth.user(), admin = !!u && u.role === 'admin', boss = admin || !!u && u.role === 'manager';
+    var u = Auth.user(), admin = !!u && u.role === 'admin', boss = admin || !!u && (u.role === 'manager' || u.role === 'treasurer');
     var list = SITE_TABS.filter(function (t) { return admin || (boss && t[0] === 'join') || SITE_RO.indexOf(t[0]) >= 0; });
     var here = account ? 'join' : 'acct';
     $('nav').hidden = account;   // 가입 승인 화면에는 회비·장부 단추가 필요 없다

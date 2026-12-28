@@ -702,11 +702,11 @@ function banner(on){var e=document.getElementById('bn');if(!e)return;
 function upl(){if(!canW||!REF)return;var j=JSON.stringify(S);lastJ=j;mode='sync';banner(0);stat('저장 중…');REF.set({json:j,at:Date.now()}).then(function(){stat('☁ 동기화됨')},function(e){stat('저장 실패: '+(e&&e.code||''))})}
 function pushR(j){if(mode!='sync')return;if(!canW){stat('조회 전용 · 저장되지 않음');return}lastJ=j;clearTimeout(tm);tm=setTimeout(function(){stat('저장 중…');REF.set({json:j,at:Date.now()}).then(function(){stat('☁ 동기화됨')},function(e){stat('저장 실패: '+(e&&e.code||''))})},500)}
 // 로그인: 아이디(이메일/비밀번호) 또는 Google. 회계 화면(club/)이 이 로그인을 그대로 쓴다.
-var ROLE_NAME={pending:'승인 대기',member:'회원',manager:'임원',admin:'관리자'},ME=null,lgUp=false,WAIT=0;
+var ROLE_NAME={pending:'승인 대기',member:'회원',manager:'임원',treasurer:'총무',admin:'관리자'},ME=null,lgUp=false,WAIT=0;
 function authUI(){var e=document.getElementById('au');if(!e)return;
   var who=canW?((ME&&ME.name?ME.name+' ':'')+'관리자'):ME?((ME.name?ME.name+' ':'')+(ROLE_NAME[ME.role]||'')):'';
   e.innerHTML=CUR?'<span class="mu">'+esc(who)+'</span> '+(WAIT&&canMake()?'<a href="club/?account=1" style="display:inline-block;background:var(--rd);color:#fff;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700;text-decoration:none;margin-right:6px">가입 신청 '+WAIT+'</a>':'')+'<button class="btn sm" onclick="doOut()">로그아웃</button>':'<button class="btn sm" onclick="lgForm(false)">로그인</button>'}
-function canMake(){return canW||!!(ME&&(ME.role=='manager'||ME.role=='admin'))}
+function canMake(){return canW||!!(ME&&(ME.role=='manager'||ME.role=='treasurer'||ME.role=='admin'))}
 function loadWait(){WAIT=0;if(!canMake()){authUI();return}var me=CUR.uid;
   firebase.firestore().collection('users').where('role','==','pending').get().then(function(q){if(!CUR||CUR.uid!=me)return;WAIT=q.docs.filter(function(d){return d.id!=me}).length;authUI()}).catch(function(){})}
 function loadMe(u){ME=null;WAIT=0;if(!u){authUI();return}
