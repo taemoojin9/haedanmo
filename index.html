@@ -385,12 +385,12 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
   return h
 }
 function draw(){
-  var RO=['intro','sihap','award','rank','rule','acct','log','h2h','per','trn'];if(!canW&&RO.indexOf(tab)<0)tab='intro';
+  var RO=['intro','sihap','award','rank','rule','acct','log','h2h','per','trn'];if(WANT&&(canW||RO.indexOf(WANT)>=0)){tab=WANT;WANT=''}if(!canW&&RO.indexOf(tab)<0)tab='intro';
   document.getElementById('nav').innerHTML=TABS.filter(function(t){return canW||RO.indexOf(t[0])>=0}).map(function(t){return '<button class="'+(t[0]==tab?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
   var d=document.getElementById('f_d');if(d)dt=d.value;
   document.getElementById('main').innerHTML=view();var gs=document.getElementById('gscr');if(gs)gs.scrollLeft=gs.scrollWidth
 }
-function go(t){if(t=='acct'){location.href='club/';return}tab=t;msg='';mtype='';irMsg='';rlMsg='';draw()}
+function go(t){WANT='';if(t=='acct'){location.href='club/';return}tab=t;msg='';mtype='';irMsg='';rlMsg='';draw()}
 function say(m,e){msg=m;mtype=e?'e':''}
 function addM(){
   var wv=document.getElementById('f_w').value,lv=document.getElementById('f_l').value,w=wv=='g'?0:+wv,l=lv=='g'?0:+lv,d=document.getElementById('f_d').value,f=+document.getElementById('f_f').value,sc=document.getElementById('f_s').value.trim();
@@ -749,6 +749,7 @@ function initDb(){
     migBrs();persistMig();BR.forEach(function(b){if(remapBr(b)&&canW)brWrite(b)});if((first||changed)&&!typing())draw();
   },function(e){ready=true;stat('연결 오류: '+(e&&e.code||''));draw()})
 }
+var WANT=location.hash.slice(1);if(WANT){history.replaceState(null,'',location.pathname+location.search);if(!TABS.some(function(t){return t[0]==WANT&&WANT!='acct'}))WANT=''}
 load();draw();initDb();
 </script>
 </body>

@@ -1,0 +1,32 @@
+/* 홈페이지(index.html)와 같은 색·글자·탭·카드·버튼 */
+body.hp{--bg:#f6f7f4;--card:#fff;--fg:#1d2420;--mu:#6b756e;--line:#e1e5df;--soft:#fff;--accent:#2f7d4f;--acx:#fff;--danger:#d33;padding-bottom:30px;font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+@media(prefers-color-scheme:dark){body.hp{--bg:#161a17;--card:#202622;--fg:#e8ece9;--mu:#98a39b;--line:#323a35;--soft:#202622;--accent:#56b97b;--acx:#10170f;--danger:#ff7a70}}
+html:has(body.hp){background:#f6f7f4}
+@media(prefers-color-scheme:dark){html:has(body.hp){background:#161a17}}
+.hp header{position:static;background:none;color:var(--fg);padding:16px 16px 0;max-width:820px;margin:0 auto}
+.hp header .title{display:none}
+.hp .hp-title{display:flex;align-items:center;gap:6px;font-size:20px;margin:0 0 10px;flex:none}
+.hp #status{font-size:12px;color:var(--mu);font-weight:400;opacity:1}
+.hp #me{font:700 12px inherit;color:var(--mu);border:1px solid var(--line);border-radius:8px;padding:3px 9px}
+.hp .hp-tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
+.hp .hp-tabs a{border-bottom:3px solid transparent;padding:9px 12px;color:var(--mu);font-weight:600;white-space:nowrap;text-decoration:none}
+.hp .hp-tabs a.on{color:var(--accent);border-color:var(--accent)}
+.hp header button,.hp header select{color:var(--fg)}
+.hp header .tools{justify-content:center;margin-top:6px}
+.hp header .tools[hidden]{display:none}
+.hp nav{position:static;background:none;padding:0;gap:6px;margin-top:10px}
+.hp nav #pill,.hp nav svg{display:none}
+.hp nav button{max-width:none;flex-direction:row;justify-content:center;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:8px;font:700 13px -apple-system,sans-serif;color:var(--mu)}
+.hp nav button.on{background:var(--accent);border-color:var(--accent);color:var(--acx)}
+.hp main{max-width:820px;padding:4px 16px 20px}
+.hp .sum{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:8px}
+.hp .row,.hp .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 10px;margin-bottom:6px}
+.hp input,.hp select,.hp textarea{border-radius:8px;background:var(--card)}
+.hp .seg button,.hp .chips button,.hp .check{border-radius:8px}
+.hp .fab{position:static;max-width:none}
+.hp .primary{background:var(--accent);color:var(--acx);border:0;border-radius:8px;height:44px;font-size:15px}
+.hp .two .primary{color:var(--acx)}
+.hp .two .second,.hp .login.google{background:var(--card);color:var(--fg);border:1px solid var(--line)}
+.hp .logout{border-radius:8px;height:44px;font-size:15px;background:var(--card)}
+.hp #version{position:static;margin-top:10px}
+@media(max-width:600px){body.hp{font-size:12.5px}.hp header{padding:10px 8px 0}.hp .hp-title{font-size:17px;margin-bottom:6px}.hp .hp-tabs a{padding:7px 8px;font-size:12.5px}.hp main{padding:4px 6px 20px}.hp header .tools,.hp nav{padding-left:0;padding-right:0}}
