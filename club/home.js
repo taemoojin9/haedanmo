@@ -1,4 +1,4 @@
-var SITE_TABS=[['intro','소개'],['sihap','시합날'],['award','입상'],['rank','랭킹'],['rule','규정'],['join','가입 승인'],['imp','입력'],['adj','점수 추가'],['log','기록'],['per','개인기록'],['h2h','상대전적'],['trn','대진표'],['abs','월별 미참가'],['pl','선수등록'],['acct','회계'],['bk','백업']],SITE_RO=['intro','sihap','award','rank','rule','acct','log','h2h','per','trn'];
+var SITE_TABS=[['intro','소개'],['sihap','시합날'],['award','입상'],['rank','랭킹'],['rule','규정'],['imp','입력'],['adj','점수 추가'],['log','기록'],['per','개인기록'],['h2h','상대전적'],['trn','대진표'],['abs','월별 미참가'],['pl','선수등록'],['acct','회계'],['join','가입 승인'],['bk','백업']],SITE_RO=['intro','sihap','award','rank','rule','acct','log','h2h','per','trn'];
 // 홈페이지의 '회계' 탭처럼 보이게 한다: 같은 제목줄과 윗줄 탭, 회비·장부는 그 아래
 (function () {
   var header = document.querySelector('header'), title = document.createElement('h1'), site = document.createElement('div');
