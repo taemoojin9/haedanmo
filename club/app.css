@@ -69,3 +69,5 @@ button:active{transform:scale(.95)}
 #me{align-self:center}
 #home{color:#fff;text-decoration:none;font-size:30px;line-height:1;padding:0 10px 4px 0}
 #home[hidden]{display:none}
+#site{position:fixed;left:0;width:100%;height:60vh;border:0}
+#site[hidden],.tools[hidden]{display:none}

@@ -684,6 +684,9 @@ var logRev=true,rankAsOf=null,perP=null,dayD=null,armed=false;
 function rst(){if(!armed){armed=true;say('한 번 더 누르면 모든 데이터가 초기화됩니다.',1);return draw()}armed=false;S=seed();save();say('초기화 완료');draw()}
 var REF=null,REFB=null,BR=[],mode='local',lastJ='',tm=null,canW=false,ready=false,fbA=null,CUR=null;
 function typing(){var a=document.activeElement;return !!((a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))||document.querySelectorAll('.tp:checked').length)}
+function brClean(b){function n(v){return Number(v)||0}function map(o,f){var r={};Object.keys(o||{}).forEach(function(k){if(/^\d-\d$/.test(k))r[k]=f(o[k])});return r}
+  if(!b||!Array.isArray(b.slots)||!Array.isArray(b.seeds))return null;
+  return{id:n(b.id),name:String(b.name||''),date:/^\d{4}-\d{2}-\d{2}$/.test(b.date)?b.date:'',fmt:n(b.fmt),at:n(b.at),slots:b.slots.map(n),seeds:b.seeds.map(n),res:map(b.res,n),sc:map(b.sc,String),mids:map(b.mids,n)}}
 function brList(){return BR}
 function newBrId(){return Date.now()*100+Math.floor(Math.random()*100)}
 function brWrite(b){if(!REFB)return;REFB.doc(String(b.id)).set(b).catch(function(e){stat('대진표 저장 실패: '+(e&&e.code||''))})}
@@ -698,17 +701,41 @@ function banner(on){var e=document.getElementById('bn');if(!e)return;
   e.innerHTML=on?'<div class="card" style="margin-top:10px">공유 저장소가 비어 있습니다.'+(canW?' 이 기기의 데이터(경기 '+S.matches.length+'건, 선수 '+S.players.length+'명)로 시작하시겠습니까?<br><button class="btn" onclick="upl()">이 기기 데이터 올리기</button>':' 아직 등록된 데이터가 없습니다.')+'</div>':''}
 function upl(){if(!canW||!REF)return;var j=JSON.stringify(S);lastJ=j;mode='sync';banner(0);stat('저장 중…');REF.set({json:j,at:Date.now()}).then(function(){stat('☁ 동기화됨')},function(e){stat('저장 실패: '+(e&&e.code||''))})}
 function pushR(j){if(mode!='sync')return;if(!canW){stat('조회 전용 · 저장되지 않음');return}lastJ=j;clearTimeout(tm);tm=setTimeout(function(){stat('저장 중…');REF.set({json:j,at:Date.now()}).then(function(){stat('☁ 동기화됨')},function(e){stat('저장 실패: '+(e&&e.code||''))})},500)}
-function authUI(){var e=document.getElementById('au');if(!e)return;e.innerHTML=CUR?'<button class="btn sm" onclick="doOut()">로그아웃</button>':'<button class="btn sm" onclick="doIn()">운영진 로그인</button>'}
-function doIn(){if(!fbA)return;var pv=new firebase.auth.GoogleAuthProvider();fbA.signInWithPopup(pv).catch(function(e){var c=e&&e.code;if(c=='auth/popup-blocked'||c=='auth/operation-not-supported-in-this-environment')fbA.signInWithRedirect(pv);else if(c!='auth/popup-closed-by-user'&&c!='auth/cancelled-popup-request')stat('로그인 실패: '+(c||''))})}
+// 로그인: 아이디(이메일/비밀번호) 또는 Google. 회계 화면(club/)이 이 로그인을 그대로 쓴다.
+var ROLE_NAME={pending:'승인 대기',member:'회원',manager:'임원',admin:'관리자'},ME=null,lgUp=false;
+function authUI(){var e=document.getElementById('au');if(!e)return;
+  var who=canW?((ME&&ME.name?ME.name+' ':'')+'관리자'):ME?((ME.name?ME.name+' ':'')+(ROLE_NAME[ME.role]||'')):'';
+  e.innerHTML=CUR?'<span class="mu">'+esc(who)+'</span> <button class="btn sm" onclick="doOut()">로그아웃</button>':'<button class="btn sm" onclick="lgForm(false)">로그인</button>'}
+function loadMe(u){ME=null;if(!u){authUI();return}
+  var ref=firebase.firestore().collection('users').doc(u.uid);
+  ref.get().then(function(d){if(d.exists)return d.data();if(canW||!u.displayName)return null;var n={name:u.displayName.slice(0,40),role:'pending'};return ref.set(n).then(function(){return n})})
+    .then(function(m){if(CUR&&CUR.uid==u.uid){ME=m;authUI()}}).catch(function(){})}
+function lgForm(up){lgUp=up;ovl('<div class="card" style="max-width:360px;margin:5vh auto 0;text-align:left;color:var(--tx)"><b>'+(up?'처음 가입':'로그인')+'</b>'+
+  (up?'<label>이름 (해단모에 등록된 이름)</label><input id="lg_n" autocomplete="name">':'')+
+  '<label>아이디 (영문 소문자·숫자 4~20자)</label><input id="lg_i" autocapitalize="none" autocorrect="off" autocomplete="username"><label>비밀번호 (8자 이상)</label><input id="lg_p" type="password" autocomplete="'+(up?'new-password':'current-password')+'">'+
+  (up?'<label>비밀번호 확인</label><input id="lg_p2" type="password" autocomplete="new-password">':'')+
+  '<button class="btn" style="width:100%" onclick="lgGo()">'+(up?'가입하기':'로그인')+'</button><div class="msg e" id="lg_m"></div><button class="btn" style="width:100%;margin-top:0" onclick="doIn()">Google로 로그인</button>'+
+  '<div style="display:flex;justify-content:space-between;margin-top:12px"><button class="btn sm" onclick="lgForm('+!up+')">'+(up?'로그인으로':'처음 가입')+'</button><button class="btn sm" onclick="closeO()">닫기</button></div></div>')}
+function lgDone(){closeO();if(/[?&]login=club/.test(location.search))location.href='club/'}
+function lgSay(t){var e=document.getElementById('lg_m');if(e)e.textContent=t}
+function lgGo(){if(!fbA)return;var g=function(i){var e=document.getElementById(i);return e?e.value:''},id=g('lg_i').trim().toLowerCase(),pw=g('lg_p'),nm=g('lg_n').trim();
+  if(!/^[a-z0-9_.]{4,20}$/.test(id)||/^\.|\.$|\.\./.test(id))return lgSay('아이디는 영문 소문자·숫자 4~20자입니다.');
+  if(pw.length<8)return lgSay('비밀번호는 8자 이상입니다.');
+  if(lgUp){if(!nm)return lgSay('이름을 적어 주세요.');if(pw!=g('lg_p2'))return lgSay('비밀번호 확인이 다릅니다.')}
+  var em=id+'@id.haedanmo.invalid';lgSay('');
+  (lgUp?fbA.createUserWithEmailAndPassword(em,pw).then(function(c){return firebase.firestore().collection('users').doc(c.user.uid).set({name:nm.slice(0,40),role:'pending'}).then(function(){loadMe(c.user)})}):fbA.signInWithEmailAndPassword(em,pw))
+  .then(lgDone).catch(function(e){var c=e&&e.code||'';lgSay(c=='auth/email-already-in-use'?'이미 있는 아이디입니다.':c=='auth/too-many-requests'?'시도가 많았습니다. 잠시 뒤에 해 주세요.':/credential|password|user-not-found/.test(c)?'아이디나 비밀번호가 맞지 않습니다.':'실패했습니다. '+c)})}
+function doIn(){if(!fbA)return;var pv=new firebase.auth.GoogleAuthProvider();fbA.signInWithPopup(pv).then(lgDone).catch(function(e){var c=e&&e.code;if(c=='auth/popup-blocked'||c=='auth/operation-not-supported-in-this-environment')fbA.signInWithRedirect(pv);else if(c!='auth/popup-closed-by-user'&&c!='auth/cancelled-popup-request')lgSay('로그인 실패: '+(c||''))})}
 function doOut(){if(fbA)fbA.signOut()}
 function setUser(u){CUR=u;canW=!!(u&&u.email&&ADMINS.indexOf(u.email.toLowerCase())>=0);authUI();
-  if(u&&!canW)stat('운영진 계정이 아닙니다 ('+u.email+')');else if(mode=='sync')stat(canW?'☁ 동기화됨':'☁ 조회 전용');
+  loadMe(u);if(mode=='sync')stat(canW?'☁ 동기화됨':'☁ 조회 전용');
   banner(mode=='empty'?1:0);migBrs();freezeGrades();persistMig();if(ready)draw()}
 function initDb(){
   if(!window.firebase){stat('Firebase를 불러오지 못했습니다');ready=true;draw();return}
   firebase.initializeApp(FB_CONFIG);fbA=firebase.auth();REF=firebase.firestore().doc('app/state');REFB=firebase.firestore().collection('brackets');
-  fbA.onAuthStateChanged(function(u){setUser(u)});
-  REFB.onSnapshot(function(qs){BR=qs.docs.map(function(d){return d.data()});BR.forEach(function(b){if(remapBr(b)&&canW)brWrite(b)});if(ready&&!typing())draw()},function(e){stat('대진표 연결 오류: '+(e&&e.code||''))});
+  var lgAsk=/[?&]login=/.test(location.search);
+  fbA.onAuthStateChanged(function(u){setUser(u);if(lgAsk){lgAsk=false;if(!u)lgForm(false)}});
+  REFB.onSnapshot(function(qs){BR=qs.docs.map(function(d){return brClean(d.data())}).filter(Boolean);BR.forEach(function(b){if(remapBr(b)&&canW)brWrite(b)});if(ready&&!typing())draw()},function(e){stat('대진표 연결 오류: '+(e&&e.code||''))});
   setTimeout(function(){if(!ready){ready=true;stat('연결 지연 · 저장된 데이터를 표시합니다');draw()}},9000);
   REF.onSnapshot(function(snap){
     var first=!ready;ready=true;

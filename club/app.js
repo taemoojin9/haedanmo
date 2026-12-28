@@ -2,20 +2,31 @@ var VERSION = window.APP_VERSION || '해단모 클럽 1.0 (1) · 2026.12.28 빌�
 var RANK_URL = 'https://firestore.googleapis.com/v1/projects/haedanmo/databases/(default)/documents/app/state';
 var CACHE = 'haedanmo-rank-cache';
 
+// 화면 하나하나
+var TITLES = { rank: '랭킹', log: '기록', per: '개인기록', h2h: '상대전적', sihap: '시합날', trn: '대진표', award: '입상', member: '회원', rule: '규정', dues: '회비', book: '장부' };
+// 홈페이지 코드를 그대로 보여 주는 화면
+var SITE_PAGES = { log: 1, per: 1, h2h: 1, sihap: 1, trn: 1, award: 1, rule: 1 };
+// 아래 메뉴는 다섯 묶음. 묶음 안의 화면은 위에서 고른다
 var TABS = [
-  ['rank', '랭킹', '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/>'],
-  ['member', '회원', '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6"/>'],
-  ['dues', '회비', '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>'],
-  ['book', '장부', '<path d="M5 4h13a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/>']
+  ['랭킹', ['rank'], '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/>'],
+  ['기록', ['log', 'per', 'h2h'], '<path d="M5 6h14M5 12h14M5 18h9"/>'],
+  ['대회', ['sihap', 'trn', 'award'], '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>'],
+  ['클럽', ['member', 'rule'], '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6"/>'],
+  ['회계', ['dues', 'book'], '<path d="M5 4h13a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/>']
 ];
+var lastPage = {};
+function groupOf(page) { return TABS.filter(function (t) { return t[1].indexOf(page) >= 0; })[0]; }
 var CATS = { in: ['찬조', '입회비', '게스트비', '기타'], out: ['회식', '월례대회 상금', '코트·공', '비품', '기타'] };
 
 // 홈페이지(club/)에서는 회계 화면만 쓴다. 랭킹·회원은 홈페이지에 이미 있다
-if (CONFIG.moneyOnly) TABS = TABS.filter(function (t) { return t[0] === 'dues' || t[0] === 'book'; });
+if (CONFIG.moneyOnly) TABS = [
+  ['회비', ['dues'], '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>'],
+  ['장부', ['book'], TABS[4][2]]
+];
 
-var ready = false, tab = TABS[0][0], asOf = '', filter = '재적', query = '';
+var ready = false, tab = TABS[0][1][0], asOf = '', filter = '재적', query = '';
 var now = new Date(), year = now.getFullYear(), month = now.getMonth() + 1;
-var form = null, confirmId = null, review = null, notice = '', editDues = false, account = false, signup = false, members = null, syncNote = '';
+var form = null, confirmId = null, review = null, notice = '', editDues = false, account = false, checking = !!CONFIG.home, signup = false, members = null, syncNote = '';
 var ocr = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ocr;
 
 var $ = function (id) { return document.getElementById(id); };
@@ -34,7 +45,7 @@ function apply(json) {
   S = o; ready = true;
 }
 function load() {
-  try { var c = localStorage.getItem(CACHE); if (c) apply(c); } catch (e) {}
+  try { var c = localStorage.getItem(CACHE); if (c) { apply(c); if (!CONFIG.moneyOnly) Site.data(c); } } catch (e) {}
   $('status').textContent = '불러오는 중…';
   draw();
   fetch(RANK_URL, { cache: 'no-store' })
@@ -42,6 +53,7 @@ function load() {
     .then(function (d) {
       var json = d.fields.json.stringValue;
       apply(json);
+      if (!CONFIG.moneyOnly) Site.data(json);
       try { localStorage.setItem(CACHE, json); } catch (e) {}
       $('status').textContent = '해단모 최신';
       draw();
@@ -77,6 +89,7 @@ function canView() { var u = Auth.user(); return !CONFIG.login || !!u && u.role 
 function canEdit() { var u = Auth.user(); return !CONFIG.login || !!u && (u.role === 'manager' || u.role === 'admin') && Store.ready(); }
 function lockedView() {
   var u = Auth.user();
+  if (checking) return '<div class="empty">로그인 확인 중…</div>';
   return '<div class="empty">' + (!u ? '로그인하면 볼 수 있습니다.<button class="primary" data-act="account">로그인</button>'
     : u.role === 'pending' ? '관리자 승인을 기다리는 중입니다.<button class="primary" data-act="connect">다시 확인</button>'
     : esc(syncNote || '자료를 불러오는 중…') + '<button class="primary" data-act="connect">다시 불러오기</button>') + '</div>';
@@ -194,6 +207,7 @@ function reviewView() {
 }
 
 function tools() {
+  if (SITE_PAGES[tab]) return '';
   if (tab === 'rank') {
     if (!ready) return '<button data-act="reload">다시 시도</button>';
     var dates = {}; S.matches.forEach(function (m) { dates[m.date] = 1; });
@@ -257,20 +271,28 @@ function drawMe() {
 }
 
 function drawMain() {
+  var site = !account && !!SITE_PAGES[tab];
+  $('main').hidden = site;
+  if (!CONFIG.moneyOnly) Site.show(site ? tab : '');
+  if (site) return;
   $('main').innerHTML = account ? accountView() : { rank: rankView, member: memberView, dues: duesView, book: bookView }[tab]();
 }
 function draw() {
-  var t = TABS.filter(function (x) { return x[0] === tab; })[0];
-  $('title').textContent = t[1];
+  var pages = groupOf(tab)[1];
+  $('title').textContent = TITLES[tab];
+  $('pages').innerHTML = pages.length > 1 ? pages.map(function (p) { return '<button data-act="tab" data-v="' + p + '" class="' + (p === tab ? 'on' : '') + '">' + TITLES[p] + '</button>'; }).join('') : '';
+  $('pages').hidden = pages.length < 2 || account;
   $('tools').innerHTML = tools();
+  $('tools').hidden = !$('tools').innerHTML;
   drawMe();
   drawMain();
   movePill();
+  if (!CONFIG.moneyOnly) Site.show(!account && SITE_PAGES[tab] ? tab : '');   // 제목줄 높이가 정해진 뒤 자리 맞춤
 }
 function movePill() {
   var buttons = $('nav').querySelectorAll('button');
   buttons.forEach(function (b) {
-    var on = b.dataset.v === tab;
+    var on = groupOf(tab)[0] === b.dataset.g;
     b.className = on ? 'on' : '';
     if (on) { $('pill').style.left = (b.offsetLeft + b.offsetWidth / 2 - 34) + 'px'; $('pill').style.width = '68px'; }
   });
@@ -281,7 +303,9 @@ addEventListener('resize', movePill);
 function keep() { ['amount', 'date', 'memo'].forEach(function (k) { if ($(k)) form[k] = $(k).value; }); }
 
 var actions = {
-  account: function () { account = true; members = null; scrollTo(0, 0); loadMembers(); },
+  account: function () {
+    if (CONFIG.home && !Auth.user()) { location.href = CONFIG.home + '?login=club'; return false; }
+    account = true; members = null; scrollTo(0, 0); loadMembers(); },
   closeAccount: function () { account = false; },
   logout: function () { Auth.logout(); Store.disconnect(); review = null; form = null; members = null; },
   connect: function () { Auth.resume().then(connect, function () { syncNote = '연결하지 못했습니다.'; draw(); }); },
@@ -308,8 +332,9 @@ var actions = {
     notice = chosen.length + '건을 저장했습니다.';
     review = null; scrollTo(0, 0);
   },
-  tab: function (v) { tab = v; account = false; review = null; notice = ''; editDues = false; form = null; confirmId = null; scrollTo(0, 0); },
-  reload: function () { load(); },
+  group: function (v) { var t = TABS.filter(function (x) { return x[0] === v; })[0]; actions.tab(lastPage[v] || t[1][0]); },
+  tab: function (v) { tab = v; lastPage[groupOf(v)[0]] = v; account = false; review = null; notice = ''; editDues = false; form = null; confirmId = null; scrollTo(0, 0); },
+  reload: function () { load(); Site.reload(); },
   filter: function (v) { filter = v; },
   year: function (v) { year += +v; form = null; },
   month: function (v) { month += +v; if (month < 1) { month = 12; year--; } if (month > 12) { month = 1; year++; } },
@@ -350,10 +375,10 @@ document.addEventListener('change', function (e) {
 });
 
 $('nav').insertAdjacentHTML('beforeend', TABS.map(function (t) {
-  return '<button data-act="tab" data-v="' + t[0] + '"><svg viewBox="0 0 24 24">' + t[2] + '</svg>' + t[1] + '</button>';
+  return '<button data-act="group" data-v="' + t[0] + '" data-g="' + t[0] + '"><svg viewBox="0 0 24 24">' + t[2] + '</svg>' + t[0] + '</button>';
 }).join(''));
 $('version').textContent = VERSION;
 if (CONFIG.home) { $('home').href = CONFIG.home; $('home').hidden = false; }
 load();
 Store.onStatus(function (text) { $('status').textContent = text; if (/다시|못했/.test(text)) { notice = text; draw(); } });
-if (CONFIG.login) Auth.resume().then(function () { draw(); connect(); }, function () { draw(); });
+if (CONFIG.login) Auth.resume().then(function () { checking = false; if (!Auth.user()) Store.disconnect(); draw(); connect(); }, function () { checking = false; draw(); });

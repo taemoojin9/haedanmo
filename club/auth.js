@@ -101,7 +101,13 @@ var Auth = (function () {
       });
     }, Promise.resolve()).then(function () { firebase.initializeApp({ apiKey: CONFIG.apiKey, authDomain: CONFIG.authDomain, projectId: CONFIG.projectId }); });
   }
-  if (CONFIG.login && !native) loadSdk().catch(function () {});
+  var sdk = CONFIG.login && !native ? loadSdk() : null;
+  if (sdk) sdk.catch(function () {});
+  // 홈페이지(club/)에서는 홈페이지의 로그인을 그대로 쓴다
+  async function homeSession() {
+    await sdk;
+    return new Promise(function (ok) { var stop = firebase.auth().onAuthStateChanged(function (u) { setTimeout(function () { stop(); }); ok(u); }); });
+  }
   async function googleWeb() {
     if (!window.firebase || !firebase.apps.length) throw new Error('잠시 뒤에 다시 눌러 주세요.');
     var r = await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider());
@@ -109,6 +115,12 @@ var Auth = (function () {
   }
 
   async function refresh() {
+    if (CONFIG.home) {
+      var u = await homeSession();
+      if (!u) { user = null; token = ''; expires = 0; localStorage.removeItem(KEY); return false; }
+      await profile(await u.getIdToken(true), u.refreshToken, u.displayName);
+      return true;
+    }
     var s = {};
     try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
     if (!s.refresh) return false;
