@@ -9,5 +9,5 @@ if (window.AndroidBridge) (function () {
   function call(run) { return new Promise(function (ok, fail) { var id = ++n; waiting[id] = [ok, fail]; run(id); }); }
   window.APP_VERSION = AndroidBridge.version();
   window.ANDROID = { google: function () { return call(function (id) { AndroidBridge.google(id); }); } };
-  window.webkit = { messageHandlers: { ocr: { postMessage: function (b64) { return call(function (id) { AndroidBridge.ocr(id, b64); }); } } } };
+  window.webkit = { messageHandlers: { courts: { postMessage: function (json) { return call(function (id) { AndroidBridge.courts(id, json); }); } }, ocr: { postMessage: function (b64) { return call(function (id) { AndroidBridge.ocr(id, b64); }); } } } };
 })();

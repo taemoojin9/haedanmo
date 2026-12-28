@@ -30,3 +30,4 @@ html:has(body.hp){background:#f6f7f4}
 .hp .logout{border-radius:8px;height:44px;font-size:15px;background:var(--card)}
 .hp #version{position:static;margin-top:10px}
 @media(max-width:600px){body.hp{font-size:12.5px}.hp header{padding:10px 8px 0}.hp .hp-title{font-size:17px;margin-bottom:6px}.hp .hp-tabs a{padding:7px 8px;font-size:12.5px}.hp main{padding:4px 6px 20px}.hp header .tools,.hp nav{padding-left:0;padding-right:0}}
+.hp nav[hidden]{display:none}

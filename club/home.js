@@ -1,4 +1,4 @@
-var SITE_TABS=[['intro','소개'],['sihap','시합날'],['award','입상'],['rank','랭킹'],['rule','규정'],['imp','입력'],['adj','점수 추가'],['log','기록'],['per','개인기록'],['h2h','상대전적'],['trn','대진표'],['abs','월별 미참가'],['pl','선수등록'],['acct','회계'],['bk','백업']],SITE_RO=['intro','sihap','award','rank','rule','acct','log','h2h','per','trn'];
+var SITE_TABS=[['intro','소개'],['sihap','시합날'],['award','입상'],['rank','랭킹'],['rule','규정'],['imp','입력'],['adj','점수 추가'],['log','기록'],['per','개인기록'],['h2h','상대전적'],['trn','대진표'],['abs','월별 미참가'],['pl','선수등록'],['join','가입 승인'],['acct','회계'],['bk','백업']],SITE_RO=['intro','sihap','award','rank','rule','acct','log','h2h','per','trn'];
 // 홈페이지의 '회계' 탭처럼 보이게 한다: 같은 제목줄과 윗줄 탭, 회비·장부는 그 아래
 (function () {
   var header = document.querySelector('header'), title = document.createElement('h1'), site = document.createElement('div');
@@ -13,8 +13,13 @@ var SITE_TABS=[['intro','소개'],['sihap','시합날'],['award','입상'],['ran
   function tabs() {
     var u = Auth.user(), admin = !!u && u.role === 'admin';
     var list = SITE_TABS.filter(function (t) { return admin || SITE_RO.indexOf(t[0]) >= 0; });
+    var here = account ? 'join' : 'acct';
+    $('nav').hidden = account;   // 가입 승인 화면에는 회비·장부 단추가 필요 없다
     var html = list.map(function (t) {
-      return t[0] === 'acct' ? '<a class="on" href="./">' + t[1] + '</a>' : '<a href="' + CONFIG.home + '#' + t[0] + '">' + t[1] + '</a>';
+      var on = t[0] === here ? ' class="on"' : '';
+      if (t[0] === 'acct') return '<a' + on + ' href="./">' + t[1] + '</a>';
+      if (t[0] === 'join') return '<a' + on + ' href="./?account=1">' + t[1] + '</a>';
+      return '<a href="' + CONFIG.home + '#' + t[0] + '">' + t[1] + '</a>';
     }).join('');
     if (site.innerHTML !== html) {
       site.innerHTML = html;
@@ -23,5 +28,7 @@ var SITE_TABS=[['intro','소개'],['sihap','시합날'],['award','입상'],['ran
     }
   }
   tabs();
-  new MutationObserver(tabs).observe($('me'), { childList: true, subtree: true, characterData: true });
+  var watch = new MutationObserver(tabs);
+  watch.observe($('me'), { childList: true, subtree: true, characterData: true });
+  watch.observe($('main'), { childList: true });
 })();

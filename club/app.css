@@ -79,3 +79,12 @@ th.sort.on{color:var(--accent)}
 button.primary:disabled{opacity:.4}
 .logout{display:block;width:100%;height:52px;margin-top:16px;border:1px solid var(--line);border-radius:99px;background:none;color:var(--danger);font:700 16px -apple-system,sans-serif}
 .app{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;border:1px solid var(--accent);color:var(--accent);font-size:11px;font-weight:700}
+.courts{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px;text-align:center}
+.courts th,.courts td{border:1px solid var(--line);height:40px;font-size:12px;color:var(--mu);font-weight:600;padding:0}
+.courts th:first-child{width:56px}
+.courts td.free{background:var(--accent);color:#fff;font-size:16px}
+.courts td.past{background:var(--line);opacity:.5}
+header .tools #courtDate{flex:none;width:142px;text-align:center;font-size:14px;height:34px;padding:0 6px}
+header .tools button.arrow{font-size:30px;line-height:1;min-width:60px;height:44px;padding:0 0 4px}
+header .tools:has(#courtDate){justify-content:center}
+header .tools .wday{flex:none;font-size:15px;min-width:46px}
