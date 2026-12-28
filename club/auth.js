@@ -88,6 +88,13 @@ var Auth = (function () {
       { postBody: 'id_token=' + t.id_token + '&providerId=google.com', requestUri: 'http://localhost', returnSecureToken: true });
     await profile(f.idToken, f.refreshToken, f.displayName);
   }
+  // 안드로이드: 기기의 Google 계정 선택창에서 ID 토큰을 받는다
+  async function googleAndroid() {
+    var idToken = await window.ANDROID.google();
+    var f = await post(IDP + 'signInWithIdp?key=' + CONFIG.apiKey,
+      { postBody: 'id_token=' + idToken + '&providerId=google.com', requestUri: 'http://localhost', returnSecureToken: true });
+    await profile(f.idToken, f.refreshToken, f.displayName);
+  }
   // 웹: Firebase 팝업. 누를 때 바로 열 수 있게 미리 불러 둔다
   function loadSdk() {
     return ['app', 'auth'].reduce(function (chain, part) {
@@ -101,7 +108,7 @@ var Auth = (function () {
       });
     }, Promise.resolve()).then(function () { firebase.initializeApp({ apiKey: CONFIG.apiKey, authDomain: CONFIG.authDomain, projectId: CONFIG.projectId }); });
   }
-  var sdk = CONFIG.login && !native ? loadSdk() : null;
+  var sdk = CONFIG.login && !native && !window.ANDROID ? loadSdk() : null;
   if (sdk) sdk.catch(function () {});
   // 홈페이지(club/)에서는 홈페이지의 로그인을 그대로 쓴다
   async function homeSession() {
@@ -166,7 +173,7 @@ var Auth = (function () {
     user: function () { return user; },
     canGoogle: function () { return !native || !!CONFIG.googleIOSClientId; },
     logout: function () { user = null; token = ''; expires = 0; localStorage.removeItem(KEY); if (window.firebase && firebase.apps.length) firebase.auth().signOut(); },
-    google: function () { return native ? googleNative() : googleWeb(); },
+    google: function () { return window.ANDROID ? googleAndroid() : native ? googleNative() : googleWeb(); },
     signIn: async function (id, password) {
       var t = await post(IDP + 'signInWithPassword?key=' + CONFIG.apiKey, { email: emailOf(id), password: password, returnSecureToken: true });
       await profile(t.idToken, t.refreshToken, t.displayName);

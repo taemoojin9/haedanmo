@@ -26,13 +26,15 @@ if (CONFIG.moneyOnly) TABS = [
 
 var ready = false, tab = TABS[0][1][0], asOf = '', filter = '재적', query = '';
 var now = new Date(), year = now.getFullYear(), month = now.getMonth() + 1;
-var form = null, confirmId = null, review = null, notice = '', editDues = false, account = false, waiting = [], checking = !!CONFIG.home, signup = false, members = null, syncNote = '';
+var form = null, confirmId = null, review = null, notice = '', editDues = false, payForm = null, account = false, waiting = [], checking = !!CONFIG.home, signup = false, members = null, syncNote = '';
 var ocr = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ocr;
 
 var $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function won(n) { return n.toLocaleString('ko-KR') + '원'; }
 function num(v) { return parseInt(String(v).replace(/[^0-9-]/g, ''), 10) || 0; }
+// 회비 화면이 처음 여는 달: 2027년 1월 전에는 1월 (2026년은 모두 체크해 둠), 그 뒤에는 이번 달
+function duesStart() { var t = td().slice(0, 7); return t < '2027-01' ? '2027-01' : t; }
 function ym() { return year + '-' + String(month).padStart(2, '0'); }
 function statusOf(p) { return p.guest ? '게스트' : (p.status === '휴회' || p.status === '탈회') ? p.status : '재적'; }
 function roster() { return S.players.slice().sort(function (a, b) { return dn(a.name).localeCompare(dn(b.name), 'ko'); }); }
@@ -55,7 +57,7 @@ function load() {
       apply(json);
       if (!CONFIG.moneyOnly) Site.data(json);
       try { localStorage.setItem(CACHE, json); } catch (e) {}
-      $('status').textContent = '해단모 최신';
+      $('status').textContent = '';
       draw();
     })
     .catch(function () { $('status').textContent = ready ? '오프라인 · 저장된 자료' : '연결 실패'; draw(); });
@@ -130,26 +132,59 @@ function duesView() {
   var done = members.filter(function (p) { return paid[p.id]; });
   var sum = done.reduce(function (s, p) { return s + paid[p.id].amount; }, 0);
   var html = '<div class="sum"><div class="sub">' + month + '월 납부</div><div class="big">' + won(sum) + '</div><div class="three">' +
-    '<div><span>납부</span>' + done.length + '명</div><div><span>미납</span>' + (members.length - done.length) + '명</div><div' + (canEdit() ? ' data-act="editDues"' : '') + '><span>월 / 연납</span>' + d.dues / 10000 + '만 / ' + d.annual / 10000 + '만</div></div></div>';
-  if (editDues) return html + '<label>월 회비 (원)</label><input id="dues" inputmode="numeric" value="' + d.dues + '"><label>연납 (원)</label><input id="annual" inputmode="numeric" value="' + d.annual + '"><button class="primary" data-act="setDues">저장</button><button class="x" data-act="cancelDues">취소</button>';
+    '<div><span>납부</span>' + done.length + '명</div><div><span>미납</span>' + (members.length - done.length) + '명</div><div' + (canEdit() ? ' data-act="editDues"' : '') + '><span>월 / 연납</span>' + d.dues / 10000 + '만 / ' + d.annual / 10000 + '만<div class="sub">임원 월 ' + Store.officerDues() / 10000 + '만' + (canEdit() ? ' · 설정' : '') + '</div></div></div></div>';
+  if (editDues) return html + '<label>월 회비 (원)</label><input id="dues" inputmode="numeric" value="' + d.dues + '"><label>연납 (원)</label><input id="annual" inputmode="numeric" value="' + d.annual + '">' +
+    '<label>임원 월 회비 (원) · 연납 할인 없음</label><input id="officerDues" inputmode="numeric" value="' + Store.officerDues() + '">' +
+    '<label>임원 (이름을 눌러 지정)</label><div class="chips">' + roster().filter(function (p) { return statusOf(p) === '재적'; }).map(function (p) {
+      return '<button data-act="officer" data-id="' + p.id + '" class="' + (Store.isOfficer(p.id) ? 'on' : '') + '">' + esc(dn(p.name)) + '</button>';
+    }).join('') + '</div>' +
+    '<button class="primary" data-act="setDues">저장</button><button class="x" data-act="cancelDues">닫기</button>';
   html += members.filter(function (p) { return !paid[p.id]; }).concat(done).map(function (p) {
     var on = paid[p.id];
-    return '<div class="row"><span class="g">' + p.grade + '</span><span class="grow">' + esc(dn(p.name)) + (on ? '<div class="sub">' + on.date + ' · ' + (on.annual ? '연납' : won(on.amount)) + '</div>' : '') +
+    return '<div class="row"><span class="g">' + p.grade + '</span><span class="grow">' + esc(dn(p.name)) + (Store.isOfficer(p.id) ? ' · ' + esc(Store.officerTitle(p.id)) : '') + (on ? '<div class="sub">' + on.date + ' · ' + (on.annual ? '연납' : on.pre ? '일괄 체크' : won(on.amount)) + (on.memo ? ' · ' + esc(on.memo) : '') + (on.note ? ' · ' + esc(on.note) : '') + '</div>' : '') +
       '</span><button class="check' + (on ? ' on' : '') + '" ' + (canEdit() ? 'data-act="paid"' : 'disabled') + ' data-id="' + p.id + '">' + (on ? '✓ 납부' : '미납') + '</button></div>';
   }).join('');
   return html;
 }
 
+// 회비를 손으로 넣기: 한 달치 또는 연납
+function payView() {
+  var y = +td().slice(0, 4);
+  var list = roster().filter(function (p) { return statusOf(p) === '재적'; });
+  return '<label>회원</label><select id="payWho"><option value="">선택하세요</option>' + list.map(function (p) {
+      return '<option value="' + p.id + '"' + (p.id === payForm.id ? ' selected' : '') + '>' + esc(dn(p.name)) + '</option>';
+    }).join('') + '</select>' +
+    '<label>납부</label><div class="seg"><button data-act="payKind" data-v="month" class="' + (payForm.annual ? '' : 'on') + '">월 회비</button><button data-act="payKind" data-v="year" class="' + (payForm.annual ? 'on' : '') + '">연납</button></div>' +
+    (payForm.annual
+      ? '<label>몇 년치</label><select id="payYear">' + [y - 1, y, y + 1].map(function (v) { return '<option' + (v === payForm.year ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select>'
+      : '<label>몇 월분</label><input id="payMonth" type="month" value="' + payForm.month + '">') +
+    '<label>날짜 (입금일)</label><input id="payDate" type="date" value="' + payForm.date + '">' +
+    '<label>금액 (원)</label><input id="payAmount" inputmode="numeric" value="' + esc(payForm.amount) + '">' +
+    '<label>적요</label><input id="payMemo" value="' + esc(payForm.memo) + '" placeholder="비워 두면 회원 이름">' +
+    '<label>비고</label><input id="payNote" value="' + esc(payForm.note) + '">' +
+    '<div class="sub warn" id="err"></div><button class="primary" data-act="savePay">저장</button><button class="x" data-act="cancelPay">취소</button>';
+}
+function keepPay() {
+  if ($('payWho')) payForm.id = +$('payWho').value;
+  if ($('payYear')) payForm.year = +$('payYear').value;
+  if ($('payMonth')) payForm.month = $('payMonth').value;
+  if ($('payAmount')) payForm.amount = $('payAmount').value;
+  if ($('payDate')) payForm.date = $('payDate').value;
+  if ($('payMemo')) payForm.memo = $('payMemo').value;
+  if ($('payNote')) payForm.note = $('payNote').value;
+}
+
 function bookView() {
   if (!canView()) return lockedView();
   if (review) return reviewView();
+  if (payForm && canEdit()) return payView();
   if (form) return formView();
   var t = Store.totals(year), list = Store.ledger(year);
   var html = '<div class="sum"><div class="sub">' + year + '년 잔액</div><div class="big">' + won(t.balance) + '</div><div class="three">' +
     '<div' + (canEdit() ? ' data-act="carry"' : '') + '><span>' + (year === +Store.data().start.date.slice(0, 4) ? '시작 잔액' : '전년도 이월') + '</span>' + won(t.carry) + '</div><div><span>수입</span>' + won(t.inc) + '</div><div><span>지출</span>' + won(t.out) + '</div></div></div>';
   html += list.map(function (e) {
     var tail = e.auto || !canEdit() ? '' : confirmId === e.id ? '<button class="x" data-act="del" data-id="' + e.id + '">삭제 확인</button>' : '<button class="x" data-act="ask" data-id="' + e.id + '">✕</button>';
-    return '<div class="row"><span class="grow">' + esc(e.cat) + '<div class="sub">' + e.date + (e.memo ? ' · ' + esc(e.memo) : '') + '</div></span><span class="money' + (e.type === 'in' ? ' plus' : '') + '">' +
+    return '<div class="row"><span class="grow">' + esc(e.memo || e.cat) + '<div class="sub">' + e.date + (e.memo ? ' · ' + esc(e.cat) : '') + (e.note ? ' · ' + esc(e.note) : '') + '</div></span><span class="money' + (e.type === 'in' ? ' plus' : '') + '">' +
       (e.type === 'in' ? '+' : '−') + won(e.amount) + '</span>' + tail + '</div>';
   }).join('') || '<div class="empty">아직 기록이 없습니다.</div>';
   if (!canEdit()) return html;
@@ -162,10 +197,11 @@ function formView() {
   if (form.carry) return '<label>' + year + '년 시작 금액 (원)</label><input id="carry" inputmode="numeric" value="' + Store.carryOf(year) + '">' +
     '<button class="primary" data-act="saveCarry">저장</button><button class="x" data-act="cancel">취소</button>';
   return '<div class="seg"><button data-act="type" data-v="in" class="' + (form.type === 'in' ? 'on' : '') + '">수입</button><button data-act="type" data-v="out" class="' + (form.type === 'out' ? 'on' : '') + '">지출</button></div>' +
-    '<label>항목</label><div class="chips">' + CATS[form.type].map(function (c) { return '<button data-act="cat" data-v="' + c + '" class="' + (form.cat === c ? 'on' : '') + '">' + c + '</button>'; }).join('') + '</div>' +
-    '<label>금액 (원)</label><input id="amount" inputmode="numeric" value="' + esc(form.amount) + '">' +
+    '<label>항목</label><div class="chips">' + (form.type === 'in' ? ['회비'].concat(CATS.in) : CATS.out).map(function (c) { return '<button data-act="cat" data-v="' + c + '" class="' + (form.cat === c ? 'on' : '') + '">' + c + '</button>'; }).join('') + '</div>' +
     '<label>날짜</label><input id="date" type="date" value="' + form.date + '">' +
-    '<label>내용</label><input id="memo" value="' + esc(form.memo) + '" placeholder="예: 12월 월례대회 우승 박승태">' +
+    '<label>금액 (원)</label><input id="amount" inputmode="numeric" value="' + esc(form.amount) + '">' +
+    '<label>적요</label><input id="memo" value="' + esc(form.memo) + '" placeholder="예: 12월 월례대회 우승 박승태">' +
+    '<label>비고</label><input id="note" value="' + esc(form.note) + '">' +
     '<div class="sub" id="err"></div><button class="primary" data-act="save">저장</button><button class="x" data-act="cancel">취소</button>';
 }
 
@@ -183,14 +219,14 @@ function prepare(rows) {
     var p = r.type === 'in' && ready ? memberIn(r.name) : null;
     var paid = p && (d.paid[r.date.slice(0, 7)] || {})[p.id];
     r.player = p ? p.id : 0;
-    var annual = p && r.amount === d.annual;
+    var annual = p && r.amount === Store.annualOf(p.id), monthly = p && r.amount === Store.duesOf(p.id);
     var inStart = r.date && r.date <= d.start.date;
     // 11·12월에 낸 연납은 다음 해 것으로 본다 (확인 화면에서 바꿀 수 있다)
     r.cat = r.type === 'out' ? (/상금/.test(r.name) ? '월례대회 상금' : /회식/.test(r.name) ? '회식' : '기타')
       : annual ? '연납 ' + (+r.date.slice(0, 4) + (+r.date.slice(5, 7) >= 11 ? 1 : 0))
-      : p && r.amount === d.dues && !paid ? '회비' : /찬조/.test(r.name) ? '찬조' : '기타';
-    r.note = r.saved ? '이미 저장한 거래' : inStart ? '시작 잔액에 이미 들어 있는 거래' : paid && r.amount === d.dues ? '이 달 회비가 이미 체크됨 · 확인 후 선택' : r.check;
-    r.use = !r.saved && !inStart && !(paid && r.amount === d.dues);
+      : monthly && !paid ? '회비' : /찬조/.test(r.name) ? '찬조' : '기타';
+    r.note = r.saved ? '이미 저장한 거래' : inStart ? '시작 잔액에 이미 들어 있는 거래' : paid && monthly ? '이 달 회비가 이미 체크됨 · 확인 후 선택' : r.check;
+    r.use = !r.saved && !inStart && !(paid && monthly);
     return r;
   });
 }
@@ -207,7 +243,7 @@ async function readShots(files) {
   try {
     var rows = [];
     for (var i = 0; i < files.length; i++) rows = rows.concat(parseStatement(await ocr.postMessage(await toBase64(files[i])), td()));
-    if (rows.length) { review = prepare(rows); notice = ''; }
+    if (rows.length) { review = prepare(rows); notice = ''; tab = 'book'; lastPage[groupOf(tab)[0]] = tab; }
     else notice = '거래를 찾지 못했습니다. 거래내역 목록이 보이는 화면을 올려 주세요.';
   } catch (e) { notice = '캡처를 읽지 못했습니다.'; }
   $('status').textContent = '';
@@ -251,15 +287,14 @@ function accountView() {
   var err = '<div class="sub warn" id="err"></div>';
   if (u) return '<div class="sum"><div class="sub">' + ROLE[u.role] + '</div><div class="big">' + esc(u.name || '이름 없음') + '</div></div>' +
     (u.role === 'pending' ? '<div class="empty sub">관리자가 승인하면 회비·장부를 볼 수 있습니다.</div>' : '') + (u.role === 'admin' ? membersView() : '') + (u.role === 'manager' ? waitingView() : '') +
-    '<button class="primary" data-act="closeAccount">닫기</button><button class="x" data-act="logout">로그아웃</button>';
+    '<button class="logout" data-act="logout">로그아웃</button>';
   return '<div class="seg"><button data-act="mode" data-v="in" class="' + (signup ? '' : 'on') + '">로그인</button><button data-act="mode" data-v="up" class="' + (signup ? 'on' : '') + '">처음 가입</button></div>' +
     (signup ? '<label>이름 (해단모에 등록된 이름)</label><input id="uname" autocomplete="name">' : '') +
     '<label>아이디 (영문 소문자·숫자 4~20자)</label><input id="uid" autocapitalize="none" autocorrect="off" autocomplete="username">' +
     '<label>비밀번호 (8자 이상)</label><input id="upw" type="password" autocomplete="' + (signup ? 'new-password' : 'current-password') + '">' +
     (signup ? '<label>비밀번호 확인</label><input id="upw2" type="password" autocomplete="new-password">' : '') + err +
     '<button class="primary" data-act="submit">' + (signup ? '가입하기' : '로그인') + '</button>' +
-    (Auth.canGoogle() ? '<button class="primary login google" data-act="google">Google로 로그인</button>' : '') +
-    '<button class="x" data-act="closeAccount">닫기</button>';
+    (Auth.canGoogle() ? '<button class="primary login google" data-act="google">Google로 로그인</button>' : '');
 }
 // 입력한 글자가 지워지지 않게, 실패하면 안내 문구만 바꾼다
 function attempt(run) {
@@ -270,15 +305,20 @@ function attempt(run) {
     if ($('err') && !/cancel/.test(text)) $('err').textContent = text;
   });
 }
+var roleDraft = {}, roleNote = '';   // 아직 저장하지 않은 권한 선택
 function membersView() {
   if (!members) return '<div class="empty sub">가입자를 불러오는 중…</div>';
   var me = Auth.user().uid;
   var list = members.filter(function (m) { return m.uid !== me && m.role !== 'admin'; }).sort(function (a, b) { return (a.role === 'pending' ? 0 : 1) - (b.role === 'pending' ? 0 : 1); });
-  return '<div class="sec"><span>가입자</span><span>' + list.length + '명</span></div>' + (list.map(function (m) {
-    var btn = function (role, text) { return '<button class="check" data-act="role" data-v="' + role + '" data-uid="' + esc(m.uid) + '">' + text + '</button>'; };
-    return '<div class="row"><span class="grow">' + esc(m.name || '이름 없음') + '<div class="sub">' + ROLE[m.role] + '</div></span>' +
-      (m.role === 'pending' ? btn('member', '승인') : m.role === 'member' ? btn('manager', '임원') + btn('pending', '해제') : btn('member', '회원')) + '</div>';
-  }).join('') || '<div class="empty sub">아직 가입한 사람이 없습니다.</div>');
+  if (!list.length) return '<div class="empty sub">아직 가입한 사람이 없습니다.</div>';
+  return '<div class="sec"><span>가입자 권한</span><span>' + list.length + '명</span></div>' + list.map(function (m) {
+    var pick = roleDraft[m.uid] || m.role;
+    return '<div class="row"><span class="grow">' + esc(m.name || '이름 없음') + '<div class="sub">현재 ' + ROLE[m.role] + '</div></span>' +
+      '<select class="role' + (pick !== m.role ? ' changed' : '') + '" data-uid="' + esc(m.uid) + '" aria-label="권한">' + ['pending', 'member', 'manager'].map(function (r) {
+        return '<option value="' + r + '"' + (r === pick ? ' selected' : '') + '>' + ROLE[r] + '</option>';
+      }).join('') + '</select></div>';
+  }).join('') + (roleNote ? '<div class="sub note">' + esc(roleNote) + '</div>' : '') +
+    '<button class="primary" data-act="saveRoles"' + (Object.keys(roleDraft).length ? '' : ' disabled') + '>저장</button>';
 }
 function waitingView() {
   if (!waiting.length) return '<div class="empty sub">새 가입 신청이 없습니다.</div>';
@@ -319,7 +359,7 @@ function draw() {
   $('pages').innerHTML = pages.length > 1 ? pages.map(function (p) { return '<button data-act="tab" data-v="' + p + '" class="' + (p === tab ? 'on' : '') + '">' + TITLES[p] + '</button>'; }).join('') : '';
   $('pages').hidden = pages.length < 2 || account;
   $('tools').innerHTML = tools();
-  $('tools').hidden = !$('tools').innerHTML;
+  $('tools').hidden = account || !$('tools').innerHTML;
   drawMe();
   drawMain();
   movePill();
@@ -336,13 +376,12 @@ function movePill() {
 addEventListener('resize', movePill);
 
 // ---------- 입력 ----------
-function keep() { ['amount', 'date', 'memo'].forEach(function (k) { if ($(k)) form[k] = $(k).value; }); }
+function keep() { ['amount', 'date', 'memo', 'note'].forEach(function (k) { if ($(k)) form[k] = $(k).value; }); }
 
 var actions = {
   account: function () {
     if (CONFIG.home && !Auth.user()) { location.href = CONFIG.home + '?login=club'; return false; }
-    account = true; members = null; scrollTo(0, 0); loadMembers(); },
-  closeAccount: function () { account = false; },
+    account = true; members = null; roleDraft = {}; roleNote = ''; scrollTo(0, 0); loadMembers(); },
   logout: function () { Auth.logout(); Store.disconnect(); review = null; form = null; members = null; },
   connect: function () { Auth.resume().then(connect, function () { syncNote = '연결하지 못했습니다.'; draw(); }); },
   mode: function (v) { signup = v === 'up'; },
@@ -353,7 +392,12 @@ var actions = {
     attempt(function () { return signup ? Auth.signUp(id, pw, name) : Auth.signIn(id, pw); });
     return false;
   },
-  role: function (v, i, el) { Auth.setRole(el.dataset.uid, v).then(loadMembers, loadMembers); },
+  saveRoles: function () {
+    var changes = Object.keys(roleDraft);
+    Promise.all(changes.map(function (uid) { return Auth.setRole(uid, roleDraft[uid]); })).then(function () {
+      roleNote = changes.length + '명의 권한을 저장했습니다.';
+    }, function () { roleNote = '저장하지 못한 것이 있습니다. 목록을 확인하고 다시 해 주세요.'; }).then(function () { roleDraft = {}; loadMembers(); });
+  },
   use: function (v, i) { review[i].use = !review[i].use; },
   flip: function (v, i) { var r = review[i]; r.type = r.type === 'in' ? 'out' : 'in'; r.cat = '기타'; },
   discard: function () { review = null; },
@@ -369,7 +413,9 @@ var actions = {
     review = null; scrollTo(0, 0);
   },
   group: function (v) { var t = TABS.filter(function (x) { return x[0] === v; })[0]; actions.tab(lastPage[v] || t[1][0]); },
-  tab: function (v) { tab = v; lastPage[groupOf(v)[0]] = v; account = false; review = null; notice = ''; editDues = false; form = null; confirmId = null; scrollTo(0, 0); },
+  tab: function (v) {
+    var at = v === 'dues' ? duesStart() : td().slice(0, 7);
+    year = +at.slice(0, 4); month = +at.slice(5); tab = v; lastPage[groupOf(v)[0]] = v; account = false; review = null; notice = ''; editDues = false; form = null; confirmId = null; payForm = null; scrollTo(0, 0); },
   sort: function (v) {
     if (rankSort.c === v) rankSort.d = -rankSort.d;
     else rankSort = { c: v, d: v === 'rank' || v === 'grade' || v === 'name' ? 1 : -1 };
@@ -380,19 +426,52 @@ var actions = {
   month: function (v) { month += +v; if (month < 1) { month = 12; year--; } if (month > 12) { month = 1; year++; } },
   editDues: function () { editDues = true; },
   cancelDues: function () { editDues = false; },
-  setDues: function () { var v = num($('dues').value), a = num($('annual').value); if (v > 0 && a > 0) { Store.setDues(v, a); editDues = false; } },
+  setDues: function () { var v = num($('dues').value), a = num($('annual').value), o = num($('officerDues').value); if (v > 0 && a > 0 && o > 0) { Store.setDues(v, a, o); editDues = false; } },
+  officer: function (v, id) { Store.toggleOfficer(id); },
   paid: function (v, id) { Store.togglePaid(ym(), id, td()); },
-  new: function () { form = { type: 'out', cat: '회식', amount: '', date: td(), memo: '' }; scrollTo(0, 0); },
+  pay: function () {
+    var nextYear = +td().slice(0, 4) + (+td().slice(5, 7) >= 11 ? 1 : 0);   // 11·12월의 연납은 다음 해 것
+    payForm = { id: 0, annual: false, year: nextYear, month: duesStart(), amount: Store.data().dues, date: td(), memo: '', note: '' };
+    scrollTo(0, 0);
+  },
+  payKind: function (v) { keepPay(); payForm.annual = v === 'year'; payForm.amount = payForm.annual ? Store.annualOf(payForm.id) : Store.duesOf(payForm.id); },
+  cancelPay: function () { payForm = null; },
+  savePay: function () {
+    keepPay();
+    var d = Store.data(), amount = num(payForm.amount), who = S.players.filter(function (p) { return p.id === payForm.id; })[0];
+    function bad(text) { $('err').textContent = text; return false; }
+    if (!who) return bad('회원을 선택해 주세요.');
+    if (amount <= 0 || !payForm.date || (!payForm.annual && !/^\d{4}-\d{2}$/.test(payForm.month))) return bad('금액과 날짜를 확인해 주세요.');
+    if (payForm.annual) {
+      if (d.entries.some(function (e) { return e.annual === payForm.year && e.member === who.id; })) return bad('이미 연납 기록이 있습니다.');
+      Store.importRow('manual|' + Date.now(), { date: payForm.date, amount: amount, type: 'in', cat: '회비', memo: payForm.memo.trim() || dn(who.name), note: payForm.note.trim(), annual: payForm.year, member: who.id });
+    } else {
+      var on = (d.paid[payForm.month] || {})[who.id];
+      if (on && (on.amount || on.annual)) return bad('이 달은 이미 납부로 되어 있습니다.');
+      Store.payMonth(payForm.month, who.id, amount, payForm.date, payForm.memo.trim(), payForm.note.trim());
+    }
+    year = +payForm.date.slice(0, 4);   // 장부는 입금한 해를 보여 준다
+    payForm = null; scrollTo(0, 0);
+  },
+  new: function () { form = { type: 'out', cat: '회식', amount: '', date: td(), memo: '', note: '' }; scrollTo(0, 0); },
   carry: function () { form = { carry: true }; },
   saveCarry: function () { Store.setCarry(year, num($('carry').value)); form = null; },
   type: function (v) { keep(); form.type = v; form.cat = CATS[v][0]; },
-  cat: function (v) { keep(); form.cat = v; },
+  cat: function (v) {
+    keep();
+    if (v !== '회비') { form.cat = v; return; }
+    // 회비는 누가 몇 월분을 냈는지 고르는 화면으로 바꾼다
+    var typed = form;
+    form = null;
+    actions.pay();
+    payForm.date = typed.date; payForm.memo = typed.memo; payForm.note = typed.note;
+  },
   cancel: function () { form = null; },
   save: function () {
     keep();
     var amount = num(form.amount);
     if (amount <= 0 || !form.date) { $('err').textContent = '금액과 날짜를 확인해 주세요.'; return false; }
-    Store.add({ type: form.type, cat: form.cat, amount: amount, date: form.date, memo: form.memo.trim() });
+    Store.add({ type: form.type, cat: form.cat, amount: amount, date: form.date, memo: form.memo.trim(), note: form.note.trim() });
     year = +form.date.slice(0, 4); form = null;
   },
   ask: function (v, id) { confirmId = id; },
@@ -412,6 +491,17 @@ document.addEventListener('input', function (e) {
 });
 document.addEventListener('change', function (e) {
   if (e.target.id === 'shots' && e.target.files.length) readShots(e.target.files);
+  if (e.target.classList.contains('role')) {
+    var uid = e.target.dataset.uid, now = (members.filter(function (m) { return m.uid === uid; })[0] || {}).role;
+    if (e.target.value === now) delete roleDraft[uid]; else roleDraft[uid] = e.target.value;
+    roleNote = '';
+    draw();
+  }
+  if (e.target.id === 'payWho') {   // 임원은 금액이 다르다
+    keepPay();
+    payForm.amount = payForm.annual ? Store.annualOf(payForm.id) : Store.duesOf(payForm.id);
+    draw();
+  }
 });
 
 $('nav').insertAdjacentHTML('beforeend', TABS.map(function (t) {

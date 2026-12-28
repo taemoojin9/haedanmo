@@ -2,8 +2,8 @@
 // 잔액 같은 실제 금액은 코드에 넣지 않는다(이 코드는 공개 홈페이지에도 올라간다).
 var Store = (function () {
   var KEY = 'haedanmo-club-v1';
-  // 월 3만원, 연납 30만원. start: 모임통장의 시작 잔액(그 날까지의 거래는 이미 포함).
-  var data = { dues: 30000, annual: 300000, start: { date: '', amount: 0 }, carry: {}, paid: {}, entries: [], nid: 1, seen: {} };
+  // 월 3만원, 연납 33만원. start: 모임통장의 시작 잔액(그 날까지의 거래는 이미 포함).
+  var data = { dues: 30000, annual: 330000, start: { date: '', amount: 0 }, carry: {}, paid: {}, entries: [], nid: 1, seen: {} };
   var initial = JSON.stringify(data);
   try { var saved = JSON.parse(localStorage.getItem(KEY)); if (saved) { saved.dues = saved.dues || data.dues; data = Object.assign(data, saved); } } catch (e) {}
 
@@ -58,11 +58,27 @@ var Store = (function () {
     },
     ready: function () { return !!cloud; },
     data: function () { return data; },
-    setDues: function (v, annual) { data.dues = v; data.annual = annual; save(); },
+    setDues: function (v, annual, officer) { data.dues = v; data.annual = annual; data.officerDues = officer; save(); },
+    // 임원은 연납 할인이 없다 (연납 = 월 회비 × 12)
+    officerDues: function () { return data.officerDues || 20000; },
+    isOfficer: function (id) { return !!(data.officers && data.officers[id]); },
+    officerTitle: function (id) { var t = data.officers && data.officers[id]; return typeof t === 'string' ? t : '임원'; },
+    toggleOfficer: function (id) {
+      var o = data.officers = data.officers || {};
+      if (o[id]) delete o[id]; else o[id] = 1;
+      save();
+    },
+    duesOf: function (id) { return this.isOfficer(id) ? this.officerDues() : data.dues; },
+    annualOf: function (id) { return this.isOfficer(id) ? this.officerDues() * 12 : data.annual; },
     setCarry: function (year, v) { data.carry[year] = v; save(); },
+    payMonth: function (month, id, amount, date, memo, note) {
+      var m = data.paid[month] = data.paid[month] || {};
+      m[id] = { amount: amount, date: date, memo: memo, note: note };
+      save();
+    },
     togglePaid: function (month, id, date) {
       var m = data.paid[month] = data.paid[month] || {};
-      if (m[id]) { delete data.seen[m[id].key]; delete m[id]; } else m[id] = { amount: data.dues, date: date };
+      if (m[id]) { delete data.seen[m[id].key]; delete m[id]; } else m[id] = { amount: this.duesOf(id), date: date };
       save();
     },
     add: function (e) { e.id = data.nid++; data.entries.push(e); save(); },
@@ -85,7 +101,7 @@ var Store = (function () {
           var k = row.annual + '-' + String(i).padStart(2, '0'), pm = data.paid[k] = data.paid[k] || {};
           if (!pm[row.member]) pm[row.member] = { amount: 0, date: row.date, annual: true };
         }
-        this.add({ type: 'in', cat: '회비', amount: row.amount, date: row.date, memo: row.annual + '년 연납 ' + row.memo, key: key, annual: row.annual, member: row.member });
+        this.add({ type: 'in', cat: '회비', amount: row.amount, date: row.date, memo: row.annual + '년 연납 ' + row.memo, note: row.note, key: key, annual: row.annual, member: row.member });
         return;
       }
       if (row.member) {
