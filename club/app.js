@@ -202,6 +202,8 @@ function memberView() {
       : '<div class="empty sub">명단·등급·상태는 해단모 사이트에서 고치면 여기에 반영됩니다.</div>');
 }
 
+function isDemo(u) { return !!u && u.uid === CONFIG.demoUid; }
+var DEMO_NOTE = '<div class="sub note">심사용 예시 자료입니다. 이름과 금액은 모두 가상입니다. (Sample data only)</div>';
 // 회비·장부: 로그인을 켠 뒤에는 승인된 회원이 보고, 임원·관리자가 고친다
 function canView() { var u = Auth.user(); return !CONFIG.login || !!u && u.role !== 'pending' && Store.ready(); }
 function canEdit() { var u = Auth.user(); return !CONFIG.login || !!u && keepsBooks(u) && Store.ready(); }
@@ -215,18 +217,21 @@ function lockedView() {
 async function connect() {
   var u = Auth.user();
   if (!u || u.role === 'pending') return;
-  try { await Store.connect(keepsBooks(u)); syncNote = ''; }
+  try {
+    if (isDemo(u)) Store.connectDemo(); else await Store.connect(keepsBooks(u));
+    syncNote = '';
+  }
   catch (e) { syncNote = '공유 자료를 불러오지 못했습니다.'; }
   draw();
 }
 function duesView() {
   if (!canView()) return lockedView();
   if (!ready) return '<div class="empty">명단을 불러오지 못했습니다.</div>';
-  var d = Store.data(), paid = d.paid[ym()] || {};
-  var members = roster().filter(function (p) { return statusOf(p) === '재적' || paid[p.id]; });
+  var d = Store.data(), paid = d.paid[ym()] || {}, demo = Store.demoPlayers();
+  var members = demo || roster().filter(function (p) { return statusOf(p) === '재적' || paid[p.id]; });
   var done = members.filter(function (p) { return paid[p.id]; });
   var sum = done.reduce(function (s, p) { return s + paid[p.id].amount; }, 0);
-  var html = '<div class="sum"><div class="sub">' + month + '월 납부</div><div class="big">' + won(sum) + '</div><div class="three">' +
+  var html = (demo ? DEMO_NOTE : '') + '<div class="sum"><div class="sub">' + month + '월 납부</div><div class="big">' + won(sum) + '</div><div class="three">' +
     '<div><span>납부</span>' + done.length + '명</div><div><span>미납</span>' + (members.length - done.length) + '명</div><div' + (canEdit() ? ' data-act="editDues"' : '') + '><span>월 / 연납</span>' + d.dues / 10000 + '만 / ' + d.annual / 10000 + '만<div class="sub">임원 월 ' + Store.officerDues() / 10000 + '만' + (canEdit() ? ' · 설정' : '') + '</div></div></div></div>';
   if (editDues) return html + '<label>월 회비 (원)</label><input id="dues" inputmode="numeric" value="' + d.dues + '"><label>연납 (원)</label><input id="annual" inputmode="numeric" value="' + d.annual + '">' +
     '<label>임원 월 회비 (원) · 연납 할인 없음</label><input id="officerDues" inputmode="numeric" value="' + Store.officerDues() + '">' +
@@ -275,7 +280,7 @@ function bookView() {
   if (payForm && canEdit()) return payView();
   if (form) return formView();
   var t = Store.totals(year), list = Store.ledger(year);
-  var html = '<div class="sum"><div class="sub">' + year + '년 잔액</div><div class="big">' + won(t.balance) + '</div><div class="three">' +
+  var html = (Store.demoPlayers() ? DEMO_NOTE : '') + '<div class="sum"><div class="sub">' + year + '년 잔액</div><div class="big">' + won(t.balance) + '</div><div class="three">' +
     '<div' + (canEdit() ? ' data-act="carry"' : '') + '><span>' + (year === +Store.data().start.date.slice(0, 4) ? '시작 잔액' : '전년도 이월') + '</span>' + won(t.carry) + '</div><div><span>수입</span>' + won(t.inc) + '</div><div><span>지출</span>' + won(t.out) + '</div></div></div>';
   html += list.map(function (e) {
     var tail = e.auto || !canEdit() ? '' : confirmId === e.id ? '<button class="x" data-act="del" data-id="' + e.id + '">삭제 확인</button>' : '<button class="x" data-act="ask" data-id="' + e.id + '">✕</button>';

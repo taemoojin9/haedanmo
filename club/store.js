@@ -41,8 +41,31 @@ var Store = (function () {
   }
 
   // paid[YYYY-MM][선수id] = { amount, date }
+  // 심사용 계정에 보여 주는 가상 자료. 이름·금액 모두 지어낸 것이고 저장하지 않는다
+  var demo = false;
+  var DEMO_PLAYERS = ['가상회원 가', '가상회원 나', '가상회원 다', '가상회원 라', '가상회원 마', '가상회원 바', '가상회원 사', '가상회원 아']
+    .map(function (name, i) { return { id: 900001 + i, name: name, grade: 'SAABBBCC'.charAt(i) }; });
+  function demoData() {
+    var d = JSON.parse(initial), paid = {};
+    d.start = { date: '2026-01-01', amount: 500000 };
+    d.officers = { 900001: '회장' };
+    [900002, 900003, 900004, 900005, 900006].forEach(function (id, i) { paid[id] = { amount: 30000, date: '2026-12-' + (20 + i) }; });
+    paid[900001] = { amount: 20000, date: '2026-12-20' };
+    d.paid[duesStart()] = paid;   // 회비 화면이 처음 여는 달
+    d.entries = [
+      { id: 1, type: 'in', cat: '찬조', amount: 100000, date: '2026-12-05', memo: '예시 찬조' },
+      { id: 2, type: 'out', cat: '코트·공', amount: 48000, date: '2026-12-10', memo: '예시 테니스공 구입' },
+      { id: 3, type: 'out', cat: '월례대회 상금', amount: 60000, date: '2026-12-13', memo: '예시 월례대회 상금' },
+      { id: 4, type: 'out', cat: '회식', amount: 152000, date: '2026-12-13', memo: '예시 회식' }
+    ];
+    return d;
+  }
+
   return {
     onStatus: function (f) { listener = f; },
+    // 심사용 계정: 공유 저장소를 부르지 않고 가상 자료를 쓴다
+    connectDemo: function () { this.disconnect(); demo = true; data = demoData(); cloud = { version: '', write: false }; },
+    demoPlayers: function () { return demo ? DEMO_PLAYERS : null; },
     // 승인된 회원은 읽고, 총무·관리자는 쓴다. 저장소가 비어 있으면 그 기기의 자료로 시작한다
     connect: async function (write) {
       cloud = { version: '', write: write };
@@ -54,6 +77,7 @@ var Store = (function () {
     // 로그아웃: 공유 자료는 기기에 남기지 않는다
     disconnect: function () {
       cloud = null;
+      if (demo) { demo = false; data = JSON.parse(initial); }
       if (localStorage.getItem(SYNCED)) { localStorage.removeItem(SYNCED); localStorage.removeItem(KEY); data = JSON.parse(initial); }
     },
     ready: function () { return !!cloud; },
