@@ -98,5 +98,5 @@ header #me .badge{font-size:12px}
 .row.acct .line .who{flex:1;min-width:0}
 .row.acct .line .x{min-width:56px;min-height:44px}
 .x.danger{color:#c62828}
-.row.acct .line .x{flex:1}
-.row.acct .line .who+.x{flex:0 0 auto}
+.row select.status{min-width:104px;min-height:40px;padding-top:6px;padding-bottom:6px;margin:5px 0}
+.fab .primary:disabled{opacity:1;background:#9aa39d}

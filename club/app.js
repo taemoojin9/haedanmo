@@ -123,14 +123,16 @@ function setStatus(id, v) {
 function rosterSave(change) {
   if (busy) return false;
   busy = true; rosterNote = '저장 중…';
-  changeRoster(change).then(function (text) { rosterNote = text; picked = null; offAsk = false; newP = null; },
+  changeRoster(change).then(function (text) { rosterNote = text; statusDraft = {}; newP = null; },
     function (e) { rosterNote = e.message || '저장하지 못했습니다.'; }).then(function () { busy = false; draw(); });
 }
-function pickedLine(p) {
-  var st = statusOf(p), b = function (v, label) { return '<button class="x" data-act="status" data-id="' + p.id + '" data-v="' + v + '">' + label + '</button>'; };
-  return '<div class="line">' + (st === '게스트' ? b('정회원', '정회원 등록')
-    : (st === '재적' ? '' : b('정회원', '복귀')) + (st === '휴회' ? '' : b('휴회', '휴회')) +
-      (st === '탈회' ? '' : offAsk ? '<button class="x danger" data-act="status" data-id="' + p.id + '" data-v="탈회">탈회 확인</button>' : '<button class="x" data-act="offAsk">탈회</button>')) + '</div>';
+// 이름 오른쪽의 상태 풀다운. 고른 것은 '저장'을 눌러야 반영된다
+function statusPick(p) {
+  var now = statusOf(p), pick = statusDraft[p.id] || now;
+  var choices = now === '게스트' ? [['게스트', '게스트'], ['정회원', '정회원 등록']] : [['재적', '재적'], ['휴회', '휴회'], ['탈회', '탈회']];
+  return '<select class="role status' + (pick !== now ? ' changed' : '') + '" data-id="' + p.id + '" aria-label="상태">' + choices.map(function (c) {
+    return '<option value="' + c[0] + '"' + (c[0] === pick ? ' selected' : '') + '>' + c[1] + '</option>';
+  }).join('') + '</select>';
 }
 function newMemberForm() {
   return '<label>이름<input id="p_name" value="' + esc(newP.name) + '"></label><label>등급<select id="p_grade">' + ['S', 'A', 'B', 'C'].map(function (g) {
@@ -190,15 +192,16 @@ function memberView() {
   var list = roster().filter(function (p) { return statusOf(p) === filter && dn(p.name).indexOf(query) >= 0; });
   var head = '<div class="sec"><span>' + filter + (admin ? ' · 🎾 앱 가입 ' + list.filter(function (p) { return joined[p.id]; }).length + '명' : '') + '</span><span>' + list.length + '명</span></div>';
   return head + (list.map(function (p) {
-    var m = joined[p.id], open = manage && picked === p.id;
-    return '<div class="row' + (open ? ' acct' : '') + '"' + (manage ? ' data-act="pick" data-id="' + p.id + '"' : '') + '><span class="g">' + p.grade + '</span><span class="grow">' + esc(dn(p.name)) + (m ? '<span class="ball" role="img" aria-label="앱 가입" title="앱 가입">🎾</span>' + (m.role === 'member' ? '' : '<span class="app">' + ROLE[m.role] + '</span>') : '') + '</span><span class="sub">' + statusOf(p) + '</span>' + (open ? pickedLine(p) : '') + '</div>';
+    var m = joined[p.id];
+    return '<div class="row"><span class="g">' + p.grade + '</span><span class="grow">' + esc(dn(p.name)) + (m ? '<span class="ball" role="img" aria-label="앱 가입" title="앱 가입">🎾</span>' + (m.role === 'member' ? '' : '<span class="app">' + ROLE[m.role] + '</span>') : '') + '</span>' + (manage ? statusPick(p) : '<span class="sub">' + statusOf(p) + '</span>') + '</div>';
   }).join('') || '<div class="empty">해당하는 사람이 없습니다.</div>') +
     (others.length ? '<div class="sec"><span>명단에 없는 이름으로 가입</span><span>' + others.length + '명</span></div>' + others.map(function (m) {
       return '<div class="row"><span class="grow">' + esc(m.name || '이름 없음') + '<span class="app">앱 · ' + ROLE[m.role] + '</span></span></div>';
     }).join('') : '') +
     (manage ? (rosterNote ? '<div class="sub note">' + esc(rosterNote) + '</div>' : '') +
-      '<div class="empty sub">이름을 누르면 휴회·탈회·복귀를 바꿀 수 있습니다. 바꾸면 홈페이지에도 반영됩니다.</div>' +
-      '<div style="height:70px"></div><div class="fab"><button class="primary" data-act="newMember">정회원 등록</button></div>'
+      '<div class="empty sub">상태를 고른 뒤 저장을 누르면 홈페이지에도 반영됩니다.</div>' +
+      '<div style="height:70px"></div><div class="fab two"><button class="primary" data-act="saveStatus"' + (Object.keys(statusDraft).length ? '' : ' disabled') + '>저장' +
+      (Object.keys(statusDraft).length ? ' (' + Object.keys(statusDraft).length + ')' : '') + '</button><button class="primary second" data-act="newMember">정회원 등록</button></div>'
       : '<div class="empty sub">명단·등급·상태는 해단모 사이트에서 고치면 여기에 반영됩니다.</div>');
 }
 
@@ -408,7 +411,7 @@ function attempt(run) {
 var leaving = false;   // 회원 탈퇴를 한 번 더 확인하는 중
 var roleDraft = {}, roleNote = '';   // 아직 저장하지 않은 권한 선택
 var playerDraft = {}, dropId = null;  // 명단 연결 선택, 가입 삭제를 한 번 더 확인하는 사람
-var picked = null, offAsk = false, newP = null, rosterNote = '', busy = false;  // 회원 상태 관리
+var statusDraft = {}, newP = null, rosterNote = '', busy = false;  // 회원 상태 관리
 function membersView() {
   if (!members) return '<div class="empty sub">가입자를 불러오는 중…</div>';
   var me = Auth.user().uid;
@@ -503,10 +506,14 @@ var actions = {
   account: function () {
     if (CONFIG.home && !Auth.user()) { location.href = CONFIG.home + '?login=club'; return false; }
     account = true; leaving = false; members = null; roleDraft = {}; playerDraft = {}; dropId = null; roleNote = ''; scrollTo(0, 0); loadMembers(); },
-  pick: function (v, id) { picked = picked === id ? null : id; offAsk = false; rosterNote = ''; },
-  offAsk: function () { offAsk = true; },
-  status: function (v, id) { rosterSave(function () { return setStatus(id, v); }); },
-  newMember: function () { newP = { name: '', grade: 'B' }; picked = null; rosterNote = ''; scrollTo(0, 0); },
+  saveStatus: function () {
+    var draft = statusDraft, ids = Object.keys(draft);
+    rosterSave(function () {
+      var done = ids.map(function (id) { return setStatus(+id, draft[id] === '재적' ? '정회원' : draft[id]); });
+      return done.length === 1 ? done[0] : done.length + '명의 상태를 저장했습니다.';
+    });
+  },
+  newMember: function () { newP = { name: '', grade: 'B' }; rosterNote = ''; scrollTo(0, 0); },
   newNo: function () { newP = null; rosterNote = ''; },
   addMember: function () { var n = newP.name, g = newP.grade; rosterSave(function () { return register(n, g); }); },
   dropAsk: function (v, id, el) { dropId = el.dataset.id; },
@@ -644,7 +651,12 @@ document.addEventListener('input', function (e) {
 document.addEventListener('change', function (e) {
   if (e.target.id === 'shots' && e.target.files.length) readShots(e.target.files);
   if (e.target.id === 'p_grade') newP.grade = e.target.value;
-  if (e.target.classList.contains('who')) {
+  if (e.target.classList.contains('status')) {
+    var pid = +e.target.dataset.id;
+    if (e.target.value === statusOf(P(pid))) delete statusDraft[pid]; else statusDraft[pid] = e.target.value;
+    rosterNote = '';
+    draw();
+  } else if (e.target.classList.contains('who')) {
     var id = e.target.dataset.uid, was = (members.filter(function (m) { return m.uid === id; })[0] || {}).playerId || 0;
     if (+e.target.value === was) delete playerDraft[id]; else playerDraft[id] = +e.target.value;
     roleNote = '';
