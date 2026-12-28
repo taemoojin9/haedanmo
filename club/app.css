@@ -36,7 +36,7 @@ td.name,th.name{text-align:left}
 .check.on{border-color:var(--accent);color:var(--accent)}
 .x{border:0;background:none;color:var(--danger);font:600 13px inherit;padding:10px 4px}
 label{display:block;font-size:12px;color:var(--mu);margin:12px 0 4px}
-input,select,textarea{font:16px inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%}
+input,select,textarea{font-size:16px;font-family:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%}
 .seg{display:flex;gap:6px;margin-top:14px}
 .seg button,.chips button{flex:1;border:1px solid var(--line);background:none;color:var(--mu);border-radius:99px;padding:10px;font:600 13px inherit}
 .seg button.on,.chips button.on{border-color:var(--accent);color:var(--accent)}

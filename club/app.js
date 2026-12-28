@@ -390,7 +390,7 @@ function accountView() {
     (u.role === 'pending' ? '<div class="empty sub">관리자가 승인하면 회비·장부를 볼 수 있습니다.</div>' : '') + (canApprove() ? membersView() : '') +
     '<button class="logout" data-act="logout">로그아웃</button>' +
     (leaving ? '<div class="empty sub">탈퇴하면 이 계정의 가입 정보가 지워지고 되돌릴 수 없습니다. 클럽의 회비·장부 기록은 남습니다.</div>' +
-      '<button class="logout" data-act="remove">정말 탈퇴하기</button><button class="x" data-act="stay">취소</button>' : '<button class="x leave" data-act="leave">회원 탈퇴</button>') + err;
+      (removing ? '<button class="logout" disabled>탈퇴 처리 중…</button>' : '<button class="logout" data-act="remove">정말 탈퇴하기</button><button class="x" data-act="stay">취소</button>') : '<button class="x leave" data-act="leave">회원 탈퇴</button>') + err;
   return '<div class="seg"><button data-act="mode" data-v="in" class="' + (signup ? '' : 'on') + '">로그인</button><button data-act="mode" data-v="up" class="' + (signup ? 'on' : '') + '">처음 가입</button></div>' +
     (signup ? '<label>이름 (해단모에 등록된 이름)</label><input id="uname" autocomplete="name">' : '') +
     '<label>아이디 (영문 소문자·숫자 4~20자)</label><input id="uid" autocapitalize="none" autocorrect="off" autocomplete="username">' +
@@ -409,7 +409,7 @@ function attempt(run) {
     if ($('err') && !/cancel/.test(text)) $('err').textContent = text;
   });
 }
-var leaving = false;   // 회원 탈퇴를 한 번 더 확인하는 중
+var leaving = false, removing = false;   // 회원 탈퇴를 한 번 더 확인하는 중 · 탈퇴 처리 중
 var roleDraft = {}, roleNote = '';   // 아직 저장하지 않은 권한 선택
 var playerDraft = {}, dropId = null;  // 명단 연결 선택, 가입 삭제를 한 번 더 확인하는 사람
 var statusDraft = {}, newP = null, rosterNote = '', busy = false;  // 회원 상태 관리
@@ -530,8 +530,10 @@ var actions = {
   leave: function () { leaving = true; },
   stay: function () { leaving = false; },
   remove: function () {
-    Auth.remove().then(function () { leaving = false; Store.disconnect(); review = null; form = null; members = null; draw(); },
-      function (e) { var text = e && e.message || String(e); if ($('err') && !/cancel/.test(text)) $('err').textContent = text; });
+    if (removing) return false;   // 두 번 눌러도 한 번만
+    removing = true; draw();
+    Auth.remove().then(function () { removing = leaving = false; Store.disconnect(); review = null; form = null; members = null; draw(); },
+      function (e) { removing = false; draw(); var text = e && e.message || String(e); if ($('err') && !/cancel/.test(text)) $('err').textContent = text; });
     return false;
   },
   connect: function () { Auth.resume().then(connect, function () { syncNote = '연결하지 못했습니다.'; draw(); }); },
