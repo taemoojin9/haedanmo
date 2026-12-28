@@ -26,7 +26,7 @@ if (CONFIG.moneyOnly) TABS = [
 
 var ready = false, tab = TABS[0][1][0], asOf = '', filter = '재적', query = '';
 var now = new Date(), year = now.getFullYear(), month = now.getMonth() + 1;
-var form = null, confirmId = null, review = null, notice = '', editDues = false, account = false, checking = !!CONFIG.home, signup = false, members = null, syncNote = '';
+var form = null, confirmId = null, review = null, notice = '', editDues = false, account = false, waiting = [], checking = !!CONFIG.home, signup = false, members = null, syncNote = '';
 var ocr = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ocr;
 
 var $ = function (id) { return document.getElementById(id); };
@@ -62,16 +62,37 @@ function load() {
 }
 
 // ---------- 화면 ----------
+// 제목을 누르면 정렬(홈페이지와 같은 방식). 순위 번호는 실제 순위 그대로
+var rankSort = { c: 'rank', d: 1 };
+var RANK_COLS = [['rank', '순위'], ['grade', '등급'], ['name', '이름'], ['w', '승'], ['l', '패'], ['pct', '%'], ['pt', '점수']];
+function sortRanks(list, C) {
+  var GRADE = { S: 0, A: 1, B: 2, C: 3 }, c = rankSort.c;
+  function v(x) {
+    var s = C.st[x.id], n = s.w + s.l;
+    return c === 'rank' ? x.i : c === 'grade' ? GRADE[P(x.id).grade] : c === 'name' ? dn(P(x.id).name) : c === 'pct' ? (n ? s.w / n : -1) : s[c];
+  }
+  return list.sort(function (x, y) {
+    var p = v(x), q = v(y), r = typeof p === 'string' ? p.localeCompare(q, 'ko') : p - q;
+    return r * rankSort.d || x.i - y.i;
+  });
+}
+function rankHead() {
+  return '<tr>' + RANK_COLS.map(function (col) {
+    var on = rankSort.c === col[0] && !(col[0] === 'rank' && rankSort.d === 1);
+    return '<th class="sort' + (col[0] === 'name' ? ' name' : '') + (on ? ' on' : '') + '" data-act="sort" data-v="' + col[0] + '">' + col[1] + (on ? (rankSort.d > 0 ? '▲' : '▼') : '') + '</th>';
+  }).join('') + '</tr>';
+}
 function rankView() {
   if (!ready) return '<div class="empty">랭킹을 불러오지 못했습니다.</div>';
   var C = calc(asOf || null);
   var prev = C.prev ? C.prev.filter(function (id) { return !isOff(P(id)); }) : null;
-  var rows = C.order.filter(function (id) { return !isOff(P(id)); }).slice(0, S.rankLimit || 41).map(function (id, i) {
-    var p = P(id), s = C.st[id], n = s.w + s.l, pi = prev ? prev.indexOf(id) : -1;
+  var rows = C.order.filter(function (id) { return !isOff(P(id)); }).slice(0, S.rankLimit || 41).map(function (id, i) { return { id: id, i: i }; });
+  rows = sortRanks(rows, C).map(function (x) {
+    var id = x.id, i = x.i, p = P(id), s = C.st[id], n = s.w + s.l, pi = prev ? prev.indexOf(id) : -1;
     return '<tr><td><b>' + (i + 1) + '</b>' + (pi > i ? ' <span class="up">▲' + (pi - i) + '</span>' : '') + '</td><td><span class="g">' + p.grade +
       '</span></td><td class="name">' + esc(dn(p.name)) + '</td><td>' + s.w + '</td><td>' + s.l + '</td><td>' + (n ? Math.round(s.w / n * 100) : '-') + '</td><td><b>' + s.pt + '</b></td></tr>';
   }).join('');
-  return '<table><tr><th>순위</th><th>등급</th><th class="name">이름</th><th>승</th><th>패</th><th>%</th><th>점수</th></tr>' + rows + '</table>';
+  return '<table>' + rankHead() + rows + '</table>';
 }
 
 function memberView() {
@@ -229,7 +250,7 @@ function accountView() {
   var u = Auth.user();
   var err = '<div class="sub warn" id="err"></div>';
   if (u) return '<div class="sum"><div class="sub">' + ROLE[u.role] + '</div><div class="big">' + esc(u.name || '이름 없음') + '</div></div>' +
-    (u.role === 'pending' ? '<div class="empty sub">관리자가 승인하면 회비·장부를 볼 수 있습니다.</div>' : '') + (u.role === 'admin' ? membersView() : '') +
+    (u.role === 'pending' ? '<div class="empty sub">관리자가 승인하면 회비·장부를 볼 수 있습니다.</div>' : '') + (u.role === 'admin' ? membersView() : '') + (u.role === 'manager' ? waitingView() : '') +
     '<button class="primary" data-act="closeAccount">닫기</button><button class="x" data-act="logout">로그아웃</button>';
   return '<div class="seg"><button data-act="mode" data-v="in" class="' + (signup ? '' : 'on') + '">로그인</button><button data-act="mode" data-v="up" class="' + (signup ? 'on' : '') + '">처음 가입</button></div>' +
     (signup ? '<label>이름 (해단모에 등록된 이름)</label><input id="uname" autocomplete="name">' : '') +
@@ -259,7 +280,14 @@ function membersView() {
       (m.role === 'pending' ? btn('member', '승인') : m.role === 'member' ? btn('manager', '임원') + btn('pending', '해제') : btn('member', '회원')) + '</div>';
   }).join('') || '<div class="empty sub">아직 가입한 사람이 없습니다.</div>');
 }
+function waitingView() {
+  if (!waiting.length) return '<div class="empty sub">새 가입 신청이 없습니다.</div>';
+  return '<div class="sec"><span>가입 신청</span><span>' + waiting.length + '건</span></div>' + waiting.map(function (m) {
+    return '<div class="row"><span class="grow">' + esc(m.name || '이름 없음') + '<div class="sub">승인은 관리자가 합니다</div></span></div>';
+  }).join('');
+}
 function loadMembers() {
+  loadWaiting();
   var u = Auth.user();
   if (!u || u.role !== 'admin') return;
   Auth.members().then(function (list) { members = list; draw(); }, function () { members = []; draw(); });
@@ -267,8 +295,16 @@ function loadMembers() {
 function drawMe() {
   var u = Auth.user();
   $('me').hidden = !CONFIG.login;
-  $('me').textContent = u ? (u.name || ROLE[u.role]) : '로그인';
+  var n = u && (u.role === 'admin' || u.role === 'manager') ? waiting.length : 0;
+  $('me').innerHTML = esc(u ? (u.name || ROLE[u.role]) : '로그인') + (n ? '<span class="badge">가입 신청 ' + n + '</span>' : '');
 }
+// 관리자·임원에게 새 가입 신청을 알린다
+function loadWaiting() {
+  var u = Auth.user();
+  if (!CONFIG.login || !u || (u.role !== 'admin' && u.role !== 'manager')) { waiting = []; return; }
+  Auth.pending().then(function (list) { waiting = list; drawMe(); if (account) drawMain(); }, function () {});
+}
+addEventListener('visibilitychange', function () { if (!document.hidden) loadWaiting(); });
 
 function drawMain() {
   var site = !account && !!SITE_PAGES[tab];
@@ -334,6 +370,10 @@ var actions = {
   },
   group: function (v) { var t = TABS.filter(function (x) { return x[0] === v; })[0]; actions.tab(lastPage[v] || t[1][0]); },
   tab: function (v) { tab = v; lastPage[groupOf(v)[0]] = v; account = false; review = null; notice = ''; editDues = false; form = null; confirmId = null; scrollTo(0, 0); },
+  sort: function (v) {
+    if (rankSort.c === v) rankSort.d = -rankSort.d;
+    else rankSort = { c: v, d: v === 'rank' || v === 'grade' || v === 'name' ? 1 : -1 };
+  },
   reload: function () { load(); Site.reload(); },
   filter: function (v) { filter = v; },
   year: function (v) { year += +v; form = null; },
@@ -381,4 +421,9 @@ $('version').textContent = VERSION;
 if (CONFIG.home) { $('home').href = CONFIG.home; $('home').hidden = false; }
 load();
 Store.onStatus(function (text) { $('status').textContent = text; if (/다시|못했/.test(text)) { notice = text; draw(); } });
-if (CONFIG.login) Auth.resume().then(function () { checking = false; if (!Auth.user()) Store.disconnect(); draw(); connect(); }, function () { checking = false; draw(); });
+if (CONFIG.login) Auth.resume().then(function () {
+  checking = false;
+  if (!Auth.user()) Store.disconnect();
+  else if (/[?&]account=/.test(location.search)) { account = true; loadMembers(); }
+  loadWaiting(); draw(); connect();
+}, function () { checking = false; draw(); });

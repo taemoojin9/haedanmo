@@ -132,7 +132,7 @@ var Auth = (function () {
   // 로그인한 사람의 권한으로 저장소를 부른다
   async function api(path, method, body) {
     if (Date.now() > expires && !(await refresh())) throw new Error('로그인이 필요합니다.');
-    return fetch(BASE + path, {
+    return fetch(path.charAt(0) === ':' ? BASE.slice(0, -1) + path : BASE + path, {
       method: method || 'GET', cache: 'no-store',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined
@@ -141,6 +141,16 @@ var Auth = (function () {
 
   return {
     api: api,
+    // 승인 대기 중인 신청 (관리자·임원만 읽을 수 있다)
+    pending: async function () {
+      var r = await api(':runQuery', 'POST', { structuredQuery: { from: [{ collectionId: 'users' }],
+        where: { fieldFilter: { field: { fieldPath: 'role' }, op: 'EQUAL', value: { stringValue: 'pending' } } } } });
+      if (!r.ok) throw new Error('가입 신청을 읽지 못했습니다.');
+      return (await r.json()).filter(function (x) { return x.document; }).map(function (x) {
+        var f = x.document.fields || {};
+        return { uid: x.document.name.split('/').pop(), name: f.name && f.name.stringValue || '' };
+      }).filter(function (m) { return !user || m.uid !== user.uid; });
+    },
     members: async function () {
       var r = await api('users?pageSize=300');
       if (!r.ok) throw new Error('가입자 목록을 읽지 못했습니다.');
