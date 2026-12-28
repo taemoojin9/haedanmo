@@ -95,6 +95,34 @@ var Auth = (function () {
       { postBody: 'id_token=' + idToken + '&providerId=google.com', requestUri: 'http://localhost', returnSecureToken: true });
     await profile(f.idToken, f.refreshToken, f.displayName);
   }
+  // ---------- Apple (아이폰 앱) ----------
+  // 시스템 창에서 받은 토큰으로 로그인. 이름은 Apple이 처음 한 번만 알려 준다
+  async function askApple(nonce) {
+    var hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce));
+    var hex = Array.from(new Uint8Array(hash), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    return JSON.parse(await native.postMessage({ apple: hex }));
+  }
+  async function appleNative() {
+    var nonce = random(), a = await askApple(nonce);
+    var f = await post(IDP + 'signInWithIdp?key=' + CONFIG.apiKey,
+      { postBody: 'id_token=' + a.token + '&providerId=apple.com&nonce=' + nonce, requestUri: 'http://localhost', returnSecureToken: true });
+    await profile(f.idToken, f.refreshToken, a.name || f.displayName);
+  }
+  // ---------- 회원 탈퇴 ----------
+  // 가입 정보(users 문서)를 먼저 지우고 로그인 계정을 지운다. Apple 계정은 연결도 끊는다
+  async function remove() {
+    if (!(await refresh())) throw new Error('다시 로그인한 뒤 해 주세요.');
+    var c = claims(token);
+    if (native && c.firebase && c.firebase.sign_in_provider === 'apple.com') {
+      var a = await askApple(random());
+      await post('https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=' + CONFIG.apiKey,
+        { providerId: 'apple.com', tokenType: 'CODE', token: a.code, idToken: token });
+    }
+    var r = await fetch(BASE + 'users/' + encodeURIComponent(user.uid), { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+    if (!r.ok) throw new Error('탈퇴하지 못했습니다. 연결을 확인해 주세요.');
+    await post(IDP + 'delete?key=' + CONFIG.apiKey, { idToken: token });
+  }
+
   // 웹: Firebase 팝업. 누를 때 바로 열 수 있게 미리 불러 둔다
   function loadSdk() {
     return ['app', 'auth'].reduce(function (chain, part) {
@@ -174,6 +202,9 @@ var Auth = (function () {
     canGoogle: function () { return !native || !!CONFIG.googleIOSClientId; },
     logout: function () { user = null; token = ''; expires = 0; localStorage.removeItem(KEY); if (window.firebase && firebase.apps.length) firebase.auth().signOut(); },
     google: function () { return window.ANDROID ? googleAndroid() : native ? googleNative() : googleWeb(); },
+    canApple: function () { return !!native && !!CONFIG.appleLogin; },
+    apple: appleNative,
+    remove: async function () { await remove(); this.logout(); },
     signIn: async function (id, password) {
       var t = await post(IDP + 'signInWithPassword?key=' + CONFIG.apiKey, { email: emailOf(id), password: password, returnSecureToken: true });
       await profile(t.idToken, t.refreshToken, t.displayName);

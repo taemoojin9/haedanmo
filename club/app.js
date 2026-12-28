@@ -115,10 +115,10 @@ function memberView() {
     if (who) joined[who.id] = m; else if (m.uid !== u.uid) others.push(m);
   });
   var list = roster().filter(function (p) { return statusOf(p) === filter && dn(p.name).indexOf(query) >= 0; });
-  var head = '<div class="sec"><span>' + filter + (admin ? ' · 앱 가입 ' + list.filter(function (p) { return joined[p.id]; }).length + '명' : '') + '</span><span>' + list.length + '명</span></div>';
+  var head = '<div class="sec"><span>' + filter + (admin ? ' · 🎾 앱 가입 ' + list.filter(function (p) { return joined[p.id]; }).length + '명' : '') + '</span><span>' + list.length + '명</span></div>';
   return head + (list.map(function (p) {
     var m = joined[p.id];
-    return '<div class="row"><span class="g">' + p.grade + '</span><span class="grow">' + esc(dn(p.name)) + (m ? '<span class="app">앱 · ' + ROLE[m.role] + '</span>' : '') + '</span><span class="sub">' + statusOf(p) + '</span></div>';
+    return '<div class="row"><span class="g">' + p.grade + '</span><span class="grow">' + esc(dn(p.name)) + (m ? '<span class="ball" role="img" aria-label="앱 가입" title="앱 가입">🎾</span>' + (m.role === 'member' ? '' : '<span class="app">' + ROLE[m.role] + '</span>') : '') + '</span><span class="sub">' + statusOf(p) + '</span></div>';
   }).join('') || '<div class="empty">해당하는 사람이 없습니다.</div>') +
     (others.length ? '<div class="sec"><span>명단에 없는 이름으로 가입</span><span>' + others.length + '명</span></div>' + others.map(function (m) {
       return '<div class="row"><span class="grow">' + esc(m.name || '이름 없음') + '<span class="app">앱 · ' + ROLE[m.role] + '</span></span></div>';
@@ -308,13 +308,16 @@ function accountView() {
   var err = '<div class="sub warn" id="err"></div>';
   if (u) return '<div class="sum"><div class="sub">' + ROLE[u.role] + '</div><div class="big">' + esc(u.name || '이름 없음') + '</div></div>' +
     (u.role === 'pending' ? '<div class="empty sub">관리자가 승인하면 회비·장부를 볼 수 있습니다.</div>' : '') + (canApprove() ? membersView() : '') +
-    '<button class="logout" data-act="logout">로그아웃</button>';
+    '<button class="logout" data-act="logout">로그아웃</button>' +
+    (leaving ? '<div class="empty sub">탈퇴하면 이 계정의 가입 정보가 지워지고 되돌릴 수 없습니다. 클럽의 회비·장부 기록은 남습니다.</div>' +
+      '<button class="logout" data-act="remove">정말 탈퇴하기</button><button class="x" data-act="stay">취소</button>' : '<button class="x leave" data-act="leave">회원 탈퇴</button>') + err;
   return '<div class="seg"><button data-act="mode" data-v="in" class="' + (signup ? '' : 'on') + '">로그인</button><button data-act="mode" data-v="up" class="' + (signup ? 'on' : '') + '">처음 가입</button></div>' +
     (signup ? '<label>이름 (해단모에 등록된 이름)</label><input id="uname" autocomplete="name">' : '') +
     '<label>아이디 (영문 소문자·숫자 4~20자)</label><input id="uid" autocapitalize="none" autocorrect="off" autocomplete="username">' +
     '<label>비밀번호 (8자 이상)</label><input id="upw" type="password" autocomplete="' + (signup ? 'new-password' : 'current-password') + '">' +
     (signup ? '<label>비밀번호 확인</label><input id="upw2" type="password" autocomplete="new-password">' : '') + err +
     '<button class="primary" data-act="submit">' + (signup ? '가입하기' : '로그인') + '</button>' +
+    (Auth.canApple() ? '<button class="primary login apple" data-act="apple">\uF8FF Apple로 로그인</button>' : '') +
     (Auth.canGoogle() ? '<button class="primary login google" data-act="google">Google로 로그인</button>' : '');
 }
 // 입력한 글자가 지워지지 않게, 실패하면 안내 문구만 바꾼다
@@ -326,6 +329,7 @@ function attempt(run) {
     if ($('err') && !/cancel/.test(text)) $('err').textContent = text;
   });
 }
+var leaving = false;   // 회원 탈퇴를 한 번 더 확인하는 중
 var roleDraft = {}, roleNote = '';   // 아직 저장하지 않은 권한 선택
 function membersView() {
   if (!members) return '<div class="empty sub">가입자를 불러오는 중…</div>';
@@ -408,8 +412,16 @@ function keep() { ['amount', 'date', 'memo', 'note'].forEach(function (k) { if (
 var actions = {
   account: function () {
     if (CONFIG.home && !Auth.user()) { location.href = CONFIG.home + '?login=club'; return false; }
-    account = true; members = null; roleDraft = {}; roleNote = ''; scrollTo(0, 0); loadMembers(); },
+    account = true; leaving = false; members = null; roleDraft = {}; roleNote = ''; scrollTo(0, 0); loadMembers(); },
   logout: function () { Auth.logout(); Store.disconnect(); review = null; form = null; members = null; },
+  apple: function () { attempt(Auth.apple); return false; },
+  leave: function () { leaving = true; },
+  stay: function () { leaving = false; },
+  remove: function () {
+    Auth.remove().then(function () { leaving = false; Store.disconnect(); review = null; form = null; members = null; draw(); },
+      function (e) { var text = e && e.message || String(e); if ($('err') && !/cancel/.test(text)) $('err').textContent = text; });
+    return false;
+  },
   connect: function () { Auth.resume().then(connect, function () { syncNote = '연결하지 못했습니다.'; draw(); }); },
   mode: function (v) { signup = v === 'up'; },
   google: function () { attempt(Auth.google); return false; },
