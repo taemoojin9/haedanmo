@@ -98,3 +98,5 @@ header #me .badge{font-size:12px}
 .row.acct .line .who{flex:1;min-width:0}
 .row.acct .line .x{min-width:56px;min-height:44px}
 .x.danger{color:#c62828}
+.row.acct .line .x{flex:1}
+.row.acct .line .who+.x{flex:0 0 auto}

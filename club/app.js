@@ -72,6 +72,73 @@ function load() {
     .catch(function () { $('status').textContent = ready ? '오프라인 · 저장된 자료' : '연결 실패'; draw(); });
 }
 
+// ---------- 회원 상태 관리 (관리자·총무) ----------
+// 홈페이지와 같은 자료(app/state)를 고친다. 그사이 입력된 경기를 덮어쓰지 않도록
+// 저장 직전에 다시 읽고, 읽은 뒤 바뀌었으면 저장하지 않는다
+function canRoster() { var u = Auth.user(); return !!u && keepsBooks(u); }
+async function changeRoster(change) {
+  var r = await Auth.api('app/state');
+  if (!r.ok) throw new Error('자료를 읽지 못했습니다.');
+  var d = await r.json();
+  apply(d.fields.json.stringValue);
+  var done = change();
+  var json = JSON.stringify(S);
+  var w = await Auth.api('app/state?updateMask.fieldPaths=json&updateMask.fieldPaths=at&currentDocument.updateTime=' + encodeURIComponent(d.updateTime),
+    'PATCH', { fields: { json: { stringValue: json }, at: { integerValue: String(Date.now()) } } });
+  if (!w.ok) { apply(d.fields.json.stringValue); throw new Error(w.status === 403 ? '저장할 권한이 없습니다.' : '저장하지 못했습니다. 다시 해 주세요.'); }
+  if (!CONFIG.moneyOnly) Site.data(json);
+  try { localStorage.setItem(CACHE, json); } catch (e) {}
+  return done;
+}
+// 게스트를 정회원으로: 게스트 때 경기는 승급·점수에 넣지 않는다 (홈페이지와 같음)
+function toMember(p) {
+  S.matches.forEach(function (m) { if (m.w === p.id) m.gw = 1; if (m.l === p.id) m.gl = 1; });
+  delete p.guest;
+  p.joined = td();
+  S.players.splice(S.players.indexOf(p), 1);
+  S.players.push(p);
+}
+function register(name, grade) {
+  var n = dn(name);
+  if (!n) throw new Error('이름을 입력해 주세요.');
+  var ex = S.players.filter(function (p) { return dn(p.name) === n; })[0];
+  if (ex && !ex.guest) throw new Error('이미 있는 이름입니다.');
+  if (ex) { ex.grade = grade; toMember(ex); return n + ' 님을 게스트에서 정회원으로 바꿨습니다.'; }
+  S.players.push({ id: S.nid++, name: n, grade: grade, joined: td() });
+  return n + ' 님을 정회원으로 등록했습니다.';
+}
+function setStatus(id, v) {
+  var p = P(id);
+  if (!p) throw new Error('명단에서 찾지 못했습니다.');
+  if (v === '정회원') {
+    if (p.guest) toMember(p);
+    else if (isOff(p)) {   // 복귀하면 최하위부터
+      delete p.status;
+      var C = calc(), last = [td()].concat(S.matches.map(function (m) { return m.date; }), S.moves.map(function (x) { return x.date; })).sort().pop();
+      S.moves.push({ id: S.nid++, date: last, p: id, to: C.order.length, memo: '복귀 · 최하위 배치' });
+    }
+  } else p.status = v;
+  return dn(p.name) + ' 님 → ' + v;
+}
+function rosterSave(change) {
+  if (busy) return false;
+  busy = true; rosterNote = '저장 중…';
+  changeRoster(change).then(function (text) { rosterNote = text; picked = null; offAsk = false; newP = null; },
+    function (e) { rosterNote = e.message || '저장하지 못했습니다.'; }).then(function () { busy = false; draw(); });
+}
+function pickedLine(p) {
+  var st = statusOf(p), b = function (v, label) { return '<button class="x" data-act="status" data-id="' + p.id + '" data-v="' + v + '">' + label + '</button>'; };
+  return '<div class="line">' + (st === '게스트' ? b('정회원', '정회원 등록')
+    : (st === '재적' ? '' : b('정회원', '복귀')) + (st === '휴회' ? '' : b('휴회', '휴회')) +
+      (st === '탈회' ? '' : offAsk ? '<button class="x danger" data-act="status" data-id="' + p.id + '" data-v="탈회">탈회 확인</button>' : '<button class="x" data-act="offAsk">탈회</button>')) + '</div>';
+}
+function newMemberForm() {
+  return '<label>이름<input id="p_name" value="' + esc(newP.name) + '"></label><label>등급<select id="p_grade">' + ['S', 'A', 'B', 'C'].map(function (g) {
+    return '<option' + (g === newP.grade ? ' selected' : '') + '>' + g + '</option>';
+  }).join('') + '</select></label>' + (rosterNote ? '<div class="sub note">' + esc(rosterNote) + '</div>' : '') +
+    '<button class="primary" data-act="addMember">등록</button><button class="x" data-act="newNo">취소</button>';
+}
+
 // ---------- 화면 ----------
 // 제목을 누르면 정렬(홈페이지와 같은 방식). 순위 번호는 실제 순위 그대로
 var rankSort = { c: 'rank', d: 1 };
@@ -118,16 +185,21 @@ function memberView() {
     var who = playerOf(m);
     if (who) joined[who.id] = m; else if (m.uid !== u.uid) others.push(m);
   });
+  var manage = canRoster();
+  if (manage && newP) return newMemberForm();
   var list = roster().filter(function (p) { return statusOf(p) === filter && dn(p.name).indexOf(query) >= 0; });
   var head = '<div class="sec"><span>' + filter + (admin ? ' · 🎾 앱 가입 ' + list.filter(function (p) { return joined[p.id]; }).length + '명' : '') + '</span><span>' + list.length + '명</span></div>';
   return head + (list.map(function (p) {
-    var m = joined[p.id];
-    return '<div class="row"><span class="g">' + p.grade + '</span><span class="grow">' + esc(dn(p.name)) + (m ? '<span class="ball" role="img" aria-label="앱 가입" title="앱 가입">🎾</span>' + (m.role === 'member' ? '' : '<span class="app">' + ROLE[m.role] + '</span>') : '') + '</span><span class="sub">' + statusOf(p) + '</span></div>';
+    var m = joined[p.id], open = manage && picked === p.id;
+    return '<div class="row' + (open ? ' acct' : '') + '"' + (manage ? ' data-act="pick" data-id="' + p.id + '"' : '') + '><span class="g">' + p.grade + '</span><span class="grow">' + esc(dn(p.name)) + (m ? '<span class="ball" role="img" aria-label="앱 가입" title="앱 가입">🎾</span>' + (m.role === 'member' ? '' : '<span class="app">' + ROLE[m.role] + '</span>') : '') + '</span><span class="sub">' + statusOf(p) + '</span>' + (open ? pickedLine(p) : '') + '</div>';
   }).join('') || '<div class="empty">해당하는 사람이 없습니다.</div>') +
     (others.length ? '<div class="sec"><span>명단에 없는 이름으로 가입</span><span>' + others.length + '명</span></div>' + others.map(function (m) {
       return '<div class="row"><span class="grow">' + esc(m.name || '이름 없음') + '<span class="app">앱 · ' + ROLE[m.role] + '</span></span></div>';
     }).join('') : '') +
-    '<div class="empty sub">명단·등급·상태는 해단모 사이트에서 고치면 여기에 반영됩니다.</div>';
+    (manage ? (rosterNote ? '<div class="sub note">' + esc(rosterNote) + '</div>' : '') +
+      '<div class="empty sub">이름을 누르면 휴회·탈회·복귀를 바꿀 수 있습니다. 바꾸면 홈페이지에도 반영됩니다.</div>' +
+      '<div style="height:70px"></div><div class="fab"><button class="primary" data-act="newMember">정회원 등록</button></div>'
+      : '<div class="empty sub">명단·등급·상태는 해단모 사이트에서 고치면 여기에 반영됩니다.</div>');
 }
 
 // 회비·장부: 로그인을 켠 뒤에는 승인된 회원이 보고, 임원·관리자가 고친다
@@ -335,7 +407,8 @@ function attempt(run) {
 }
 var leaving = false;   // 회원 탈퇴를 한 번 더 확인하는 중
 var roleDraft = {}, roleNote = '';   // 아직 저장하지 않은 권한 선택
-var playerDraft = {}, dropId = null;  // 명단 연결 선택, 탈회를 한 번 더 확인하는 사람
+var playerDraft = {}, dropId = null;  // 명단 연결 선택, 가입 삭제를 한 번 더 확인하는 사람
+var picked = null, offAsk = false, newP = null, rosterNote = '', busy = false;  // 회원 상태 관리
 function membersView() {
   if (!members) return '<div class="empty sub">가입자를 불러오는 중…</div>';
   var me = Auth.user().uid;
@@ -356,10 +429,10 @@ function membersView() {
       roster().filter(function (p) { return !p.guest; }).map(function (p) { return '<option value="' + p.id + '"' + (p.id === chosen ? ' selected' : '') + '>명단: ' + esc(dn(p.name)) + '</option>'; }).join('') + '</select>';
     return '<div class="row acct"><span class="grow">' + name + '<div class="sub">' + esc(m.login || '아이디 확인 전') + (m.joinedAt ? ' · ' + m.joinedAt.slice(0, 10) + ' 가입' : '') + '</div></span>' + role +
       '<div class="line">' + link + (dropId === m.uid
-        ? '<button class="x danger" data-act="drop" data-id="' + esc(m.uid) + '">탈회 확인</button><button class="x" data-act="dropNo">취소</button>'
-        : '<button class="x" data-act="dropAsk" data-id="' + esc(m.uid) + '">탈회</button>') + '</div></div>';
+        ? '<button class="x danger" data-act="drop" data-id="' + esc(m.uid) + '">삭제 확인</button><button class="x" data-act="dropNo">취소</button>'
+        : '<button class="x" data-act="dropAsk" data-id="' + esc(m.uid) + '">가입 삭제</button>') + '</div></div>';
   }).join('') + (roleNote ? '<div class="sub note">' + esc(roleNote) + '</div>' : '') +
-    (admin ? '<div class="empty sub">탈회하면 회비·장부를 볼 수 없게 됩니다. 로그인 아이디까지 지우려면 Firebase 콘솔의 Authentication → 사용자에서 삭제하세요. 남아 있는 아이디로 다시 들어오면 승인 대기로 나타납니다.</div>' : '') +
+    (admin ? '<div class="empty sub">가입 삭제를 하면 회비·장부를 볼 수 없게 됩니다. 로그인 아이디까지 지우려면 Firebase 콘솔의 Authentication → 사용자에서 삭제하세요. 남아 있는 아이디로 다시 들어오면 승인 대기로 나타납니다.</div>' : '') +
     '<button class="primary" data-act="saveRoles"' + (Object.keys(roleDraft).length || Object.keys(playerDraft).length ? '' : ' disabled') + '>저장</button>';
 }
 function loadMembers() {
@@ -430,11 +503,17 @@ var actions = {
   account: function () {
     if (CONFIG.home && !Auth.user()) { location.href = CONFIG.home + '?login=club'; return false; }
     account = true; leaving = false; members = null; roleDraft = {}; playerDraft = {}; dropId = null; roleNote = ''; scrollTo(0, 0); loadMembers(); },
+  pick: function (v, id) { picked = picked === id ? null : id; offAsk = false; rosterNote = ''; },
+  offAsk: function () { offAsk = true; },
+  status: function (v, id) { rosterSave(function () { return setStatus(id, v); }); },
+  newMember: function () { newP = { name: '', grade: 'B' }; picked = null; rosterNote = ''; scrollTo(0, 0); },
+  newNo: function () { newP = null; rosterNote = ''; },
+  addMember: function () { var n = newP.name, g = newP.grade; rosterSave(function () { return register(n, g); }); },
   dropAsk: function (v, id, el) { dropId = el.dataset.id; },
   dropNo: function () { dropId = null; },
   drop: function (v, id, el) {
     var uid = el.dataset.id;
-    Auth.drop(uid).then(function () { roleNote = '탈회 처리했습니다.'; }, function (e) { roleNote = e.message; })
+    Auth.drop(uid).then(function () { roleNote = '가입 정보를 지웠습니다.'; }, function (e) { roleNote = e.message; })
       .then(function () { dropId = null; delete roleDraft[uid]; delete playerDraft[uid]; loadMembers(); });
     return false;
   },
@@ -555,6 +634,7 @@ document.addEventListener('click', function (e) {
   if (actions[el.dataset.act](el.dataset.v, +el.dataset.id, el) !== false && el.dataset.act !== 'reload') draw();
 });
 document.addEventListener('input', function (e) {
+  if (e.target.id === 'p_name') newP.name = e.target.value;
   if (e.target.id === 'q') { query = e.target.value.trim(); drawMain(); }
   if (e.target.id === 'asOf') { asOf = e.target.value; drawMain(); }
   if (e.target.id === 'courtDate') { Courts.pick(e.target.value); draw(); }
@@ -563,6 +643,7 @@ document.addEventListener('input', function (e) {
 });
 document.addEventListener('change', function (e) {
   if (e.target.id === 'shots' && e.target.files.length) readShots(e.target.files);
+  if (e.target.id === 'p_grade') newP.grade = e.target.value;
   if (e.target.classList.contains('who')) {
     var id = e.target.dataset.uid, was = (members.filter(function (m) { return m.uid === id; })[0] || {}).playerId || 0;
     if (+e.target.value === was) delete playerDraft[id]; else playerDraft[id] = +e.target.value;
