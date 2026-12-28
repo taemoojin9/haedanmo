@@ -106,12 +106,16 @@ function rankView() {
   return '<table>' + rankHead() + rows + '</table>';
 }
 
+// 가입자가 명단의 누구인지: 직접 지정한 것이 먼저, 없으면 같은 이름
+function playerOf(m) {
+  return S.players.filter(function (p) { return !p.guest && (m.playerId ? p.id === m.playerId : dn(p.name) === String(m.name).trim()); })[0];
+}
 function memberView() {
   if (!ready) return '<div class="empty">명단을 불러오지 못했습니다.</div>';
   var u = Auth.user(), admin = !!u && u.role === 'admin' && !!members;
   var joined = {}, others = [];
   if (admin) members.forEach(function (m) {
-    var who = S.players.filter(function (p) { return !p.guest && dn(p.name) === String(m.name).trim(); })[0];
+    var who = playerOf(m);
     if (who) joined[who.id] = m; else if (m.uid !== u.uid) others.push(m);
   });
   var list = roster().filter(function (p) { return statusOf(p) === filter && dn(p.name).indexOf(query) >= 0; });
@@ -331,20 +335,32 @@ function attempt(run) {
 }
 var leaving = false;   // 회원 탈퇴를 한 번 더 확인하는 중
 var roleDraft = {}, roleNote = '';   // 아직 저장하지 않은 권한 선택
+var playerDraft = {}, dropId = null;  // 명단 연결 선택, 탈회를 한 번 더 확인하는 사람
 function membersView() {
   if (!members) return '<div class="empty sub">가입자를 불러오는 중…</div>';
   var me = Auth.user().uid;
   var list = members.filter(function (m) { return m.uid !== me && m.role !== 'admin'; }).sort(function (a, b) { return (a.role === 'pending' ? 0 : 1) - (b.role === 'pending' ? 0 : 1); });
   var choices = isAdmin() ? ['pending', 'member', 'manager', 'treasurer'] : ['pending', 'member'];
   if (!list.length) return '<div class="empty sub">' + (isAdmin() ? '아직 가입한 사람이 없습니다.' : '새 가입 신청이 없습니다.') + '</div>' + (roleNote ? '<div class="sub note">' + esc(roleNote) + '</div>' : '');
-  return '<div class="sec"><span>가입자 권한</span><span>' + list.length + '명</span></div>' + list.map(function (m) {
+  var admin = isAdmin() && ready;
+  return '<div class="sec"><span>' + (admin ? '가입자' : '가입자 권한') + '</span><span>' + list.length + '명</span></div>' + list.map(function (m) {
     var pick = roleDraft[m.uid] || m.role;
-    return '<div class="row"><span class="grow">' + esc(m.name || '이름 없음') + '<div class="sub">현재 ' + ROLE[m.role] + '</div></span>' +
-      '<select class="role' + (pick !== m.role ? ' changed' : '') + '" data-uid="' + esc(m.uid) + '" aria-label="권한">' + choices.map(function (r) {
-        return '<option value="' + r + '"' + (r === pick ? ' selected' : '') + '>' + ROLE[r] + '</option>';
-      }).join('') + '</select></div>';
+    var role = '<select class="role' + (pick !== m.role ? ' changed' : '') + '" data-uid="' + esc(m.uid) + '" aria-label="권한">' + choices.map(function (r) {
+      return '<option value="' + r + '"' + (r === pick ? ' selected' : '') + '>' + ROLE[r] + '</option>';
+    }).join('') + '</select>';
+    var name = esc(m.name || '이름 없음');
+    if (!admin) return '<div class="row"><span class="grow">' + name + '<div class="sub">현재 ' + ROLE[m.role] + '</div></span>' + role + '</div>';
+    var found = playerOf(m), chosen = m.uid in playerDraft ? playerDraft[m.uid] : m.playerId || 0;
+    var link = '<select class="role who' + (m.uid in playerDraft ? ' changed' : '') + '" data-uid="' + esc(m.uid) + '" aria-label="명단의 누구인지">' +
+      '<option value="0">' + (!m.playerId && found ? '명단: ' + esc(dn(found.name)) + ' (이름 같음)' : '명단: 이름으로 찾기') + '</option>' +
+      roster().filter(function (p) { return !p.guest; }).map(function (p) { return '<option value="' + p.id + '"' + (p.id === chosen ? ' selected' : '') + '>명단: ' + esc(dn(p.name)) + '</option>'; }).join('') + '</select>';
+    return '<div class="row acct"><span class="grow">' + name + '<div class="sub">' + esc(m.login || '아이디 확인 전') + (m.joinedAt ? ' · ' + m.joinedAt.slice(0, 10) + ' 가입' : '') + '</div></span>' + role +
+      '<div class="line">' + link + (dropId === m.uid
+        ? '<button class="x danger" data-act="drop" data-id="' + esc(m.uid) + '">탈회 확인</button><button class="x" data-act="dropNo">취소</button>'
+        : '<button class="x" data-act="dropAsk" data-id="' + esc(m.uid) + '">탈회</button>') + '</div></div>';
   }).join('') + (roleNote ? '<div class="sub note">' + esc(roleNote) + '</div>' : '') +
-    '<button class="primary" data-act="saveRoles"' + (Object.keys(roleDraft).length ? '' : ' disabled') + '>저장</button>';
+    (admin ? '<div class="empty sub">탈회하면 회비·장부를 볼 수 없게 됩니다. 로그인 아이디까지 지우려면 Firebase 콘솔의 Authentication → 사용자에서 삭제하세요. 남아 있는 아이디로 다시 들어오면 승인 대기로 나타납니다.</div>' : '') +
+    '<button class="primary" data-act="saveRoles"' + (Object.keys(roleDraft).length || Object.keys(playerDraft).length ? '' : ' disabled') + '>저장</button>';
 }
 function loadMembers() {
   loadWaiting();
@@ -353,6 +369,7 @@ function loadMembers() {
   var read = u.role === 'admin' ? Auth.members() : Auth.pending().then(function (list) { return list.map(function (m) { return { uid: m.uid, name: m.name, role: 'pending' }; }); });
   read.then(function (list) { members = list; draw(); }, function () { members = []; draw(); });
 }
+function titleOf(p) { return p === 'approve' && isAdmin() ? '가입자 관리' : TITLES[p]; }
 function drawMe() {
   var u = Auth.user();
   $('me').hidden = !CONFIG.login;
@@ -386,8 +403,8 @@ function drawMain() {
 function draw() {
   // '가입 승인'은 관리자·임원에게만 보인다
   var pages = groupOf(tab)[1].filter(function (p) { return p !== 'approve' || canApprove(); });
-  $('title').textContent = TITLES[tab];
-  $('pages').innerHTML = pages.length > 1 ? pages.map(function (p) { return '<button data-act="tab" data-v="' + p + '" class="' + (p === tab ? 'on' : '') + '">' + TITLES[p] + (p === 'approve' && waiting.length ? ' ' + waiting.length : '') + '</button>'; }).join('') : '';
+  $('title').textContent = titleOf(tab);
+  $('pages').innerHTML = pages.length > 1 ? pages.map(function (p) { return '<button data-act="tab" data-v="' + p + '" class="' + (p === tab ? 'on' : '') + '">' + titleOf(p) + (p === 'approve' && waiting.length ? ' ' + waiting.length : '') + '</button>'; }).join('') : '';
   $('pages').hidden = pages.length < 2 || account;
   $('tools').innerHTML = tools();
   $('tools').hidden = account || !$('tools').innerHTML;
@@ -412,7 +429,15 @@ function keep() { ['amount', 'date', 'memo', 'note'].forEach(function (k) { if (
 var actions = {
   account: function () {
     if (CONFIG.home && !Auth.user()) { location.href = CONFIG.home + '?login=club'; return false; }
-    account = true; leaving = false; members = null; roleDraft = {}; roleNote = ''; scrollTo(0, 0); loadMembers(); },
+    account = true; leaving = false; members = null; roleDraft = {}; playerDraft = {}; dropId = null; roleNote = ''; scrollTo(0, 0); loadMembers(); },
+  dropAsk: function (v, id, el) { dropId = el.dataset.id; },
+  dropNo: function () { dropId = null; },
+  drop: function (v, id, el) {
+    var uid = el.dataset.id;
+    Auth.drop(uid).then(function () { roleNote = '탈회 처리했습니다.'; }, function (e) { roleNote = e.message; })
+      .then(function () { dropId = null; delete roleDraft[uid]; delete playerDraft[uid]; loadMembers(); });
+    return false;
+  },
   logout: function () { Auth.logout(); Store.disconnect(); review = null; form = null; members = null; },
   apple: function () { attempt(Auth.apple); return false; },
   leave: function () { leaving = true; },
@@ -433,9 +458,9 @@ var actions = {
   },
   saveRoles: function () {
     var changes = Object.keys(roleDraft);
-    Promise.all(changes.map(function (uid) { return Auth.setRole(uid, roleDraft[uid]); })).then(function () {
-      roleNote = changes.length + '명의 권한을 저장했습니다.';
-    }, function () { roleNote = '저장하지 못한 것이 있습니다. 목록을 확인하고 다시 해 주세요.'; }).then(function () { roleDraft = {}; loadMembers(); });
+    Promise.all(changes.map(function (uid) { return Auth.setRole(uid, roleDraft[uid]); }).concat(Object.keys(playerDraft).map(function (uid) { return Auth.setPlayer(uid, playerDraft[uid]); }))).then(function () {
+      roleNote = '저장했습니다.';
+    }, function () { roleNote = '저장하지 못한 것이 있습니다. 목록을 확인하고 다시 해 주세요.'; }).then(function () { roleDraft = {}; playerDraft = {}; loadMembers(); });
   },
   use: function (v, i) { review[i].use = !review[i].use; },
   flip: function (v, i) { var r = review[i]; r.type = r.type === 'in' ? 'out' : 'in'; r.cat = '기타'; },
@@ -456,7 +481,7 @@ var actions = {
     var at = v === 'dues' ? duesStart() : td().slice(0, 7);
     year = +at.slice(0, 4); month = +at.slice(5); tab = v; lastPage[groupOf(v)[0]] = v; account = false; review = null; notice = ''; editDues = false; form = null; confirmId = null; payForm = null; scrollTo(0, 0);
     if (v === 'member') loadMembers();
-    if (v === 'approve') { members = null; roleDraft = {}; roleNote = ''; loadMembers(); }
+    if (v === 'approve') { members = null; roleDraft = {}; playerDraft = {}; dropId = null; roleNote = ''; loadMembers(); }
     if (v === 'court') Courts.enter();
   },
   courtDay: function (v) { Courts.move(+v); },
@@ -538,7 +563,12 @@ document.addEventListener('input', function (e) {
 });
 document.addEventListener('change', function (e) {
   if (e.target.id === 'shots' && e.target.files.length) readShots(e.target.files);
-  if (e.target.classList.contains('role')) {
+  if (e.target.classList.contains('who')) {
+    var id = e.target.dataset.uid, was = (members.filter(function (m) { return m.uid === id; })[0] || {}).playerId || 0;
+    if (+e.target.value === was) delete playerDraft[id]; else playerDraft[id] = +e.target.value;
+    roleNote = '';
+    draw();
+  } else if (e.target.classList.contains('role')) {
     var uid = e.target.dataset.uid, now = (members.filter(function (m) { return m.uid === uid; })[0] || {}).role;
     if (e.target.value === now) delete roleDraft[uid]; else roleDraft[uid] = e.target.value;
     roleNote = '';

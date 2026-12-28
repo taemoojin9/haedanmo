@@ -53,6 +53,11 @@ var Auth = (function () {
     user = { uid: uid, name: f.name && f.name.stringValue || '', role: f.role && f.role.stringValue || 'pending' };
     if (c.email === ADMIN && c.email_verified) user.role = 'admin';
     localStorage.setItem(KEY, JSON.stringify({ refresh: refreshToken, user: user }));
+    // 관리자가 아이디를 알아볼 수 있게 남긴다 (관리자만 읽는 곳). 실패해도 로그인은 된다
+    if (c.email) fetch(BASE + 'accounts/' + encodeURIComponent(uid), {
+      method: 'PATCH', headers: headers,
+      body: JSON.stringify({ fields: { email: { stringValue: c.email }, provider: { stringValue: c.firebase && c.firebase.sign_in_provider || '' } } })
+    }).catch(function () {});
   }
 
   function emailOf(id) {
@@ -118,6 +123,7 @@ var Auth = (function () {
       await post('https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=' + CONFIG.apiKey,
         { providerId: 'apple.com', tokenType: 'CODE', token: a.code, idToken: token });
     }
+    await fetch(BASE + 'accounts/' + encodeURIComponent(user.uid), { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
     var r = await fetch(BASE + 'users/' + encodeURIComponent(user.uid), { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
     if (!r.ok) throw new Error('탈퇴하지 못했습니다. 연결을 확인해 주세요.');
     await post(IDP + 'delete?key=' + CONFIG.apiKey, { idToken: token });
@@ -189,10 +195,29 @@ var Auth = (function () {
     members: async function () {
       var r = await api('users?pageSize=300');
       if (!r.ok) throw new Error('가입자 목록을 읽지 못했습니다.');
+      var accounts = {};
+      var a = await api('accounts?pageSize=300');
+      if (a.ok) ((await a.json()).documents || []).forEach(function (d) { accounts[d.name.split('/').pop()] = d.fields || {}; });
       return ((await r.json()).documents || []).map(function (d) {
-        var f = d.fields || {};
-        return { uid: d.name.split('/').pop(), name: f.name && f.name.stringValue || '', role: f.role && f.role.stringValue || 'pending' };
+        var f = d.fields || {}, uid = d.name.split('/').pop(), acc = accounts[uid] || {};
+        var email = acc.email && acc.email.stringValue || '', provider = acc.provider && acc.provider.stringValue || '';
+        return { uid: uid, name: f.name && f.name.stringValue || '', role: f.role && f.role.stringValue || 'pending',
+          playerId: f.playerId ? +f.playerId.integerValue : null, joinedAt: d.createTime || '',
+          login: !email ? '' : email.slice(-DOMAIN.length) === DOMAIN ? '아이디 ' + email.slice(0, -DOMAIN.length)
+            : (provider === 'apple.com' ? 'Apple ' : provider === 'google.com' ? 'Google ' : '') + email };
       });
+    },
+    // 명단의 누구인지 직접 지정 (빈 값이면 이름으로 찾는다)
+    setPlayer: async function (uid, playerId) {
+      var r = await api('users/' + encodeURIComponent(uid) + '?updateMask.fieldPaths=playerId', 'PATCH',
+        { fields: playerId ? { playerId: { integerValue: String(playerId) } } : {} });
+      if (!r.ok) throw new Error('바꾸지 못했습니다.');
+    },
+    // 탈회: 가입 정보를 지운다. 로그인 아이디는 Firebase 콘솔에서 지운다
+    drop: async function (uid) {
+      await api('accounts/' + encodeURIComponent(uid), 'DELETE');
+      var r = await api('users/' + encodeURIComponent(uid), 'DELETE');
+      if (!r.ok) throw new Error('지우지 못했습니다.');
     },
     setRole: async function (uid, role) {
       var r = await api('users/' + encodeURIComponent(uid) + '?updateMask.fieldPaths=role', 'PATCH', { fields: { role: { stringValue: role } } });

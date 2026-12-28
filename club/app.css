@@ -93,3 +93,8 @@ header #me .badge{font-size:12px}
 .login.apple{background:#000;color:#fff;border:0}
 .x.leave{display:block;margin:18px auto 0;font-size:13px;color:var(--mu);text-decoration:underline;min-height:44px}
 .ball{margin-left:6px;font-size:15px;vertical-align:-1px}
+.row.acct{flex-wrap:wrap}
+.row.acct .line{flex-basis:100%;display:flex;gap:8px;align-items:center}
+.row.acct .line .who{flex:1;min-width:0}
+.row.acct .line .x{min-width:56px;min-height:44px}
+.x.danger{color:#c62828}
