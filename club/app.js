@@ -3,7 +3,7 @@ var RANK_URL = 'https://firestore.googleapis.com/v1/projects/haedanmo/databases/
 var CACHE = 'haedanmo-rank-cache';
 
 // 화면 하나하나
-var TITLES = { rank: '랭킹', log: '기록', per: '개인기록', h2h: '상대전적', sihap: '시합날', trn: '대진표', award: '입상', member: '회원', rule: '규정', approve: '가입 승인', court: '송정 코트', dues: '회비', book: '장부' };
+var TITLES = { rank: '랭킹', log: '기록', per: '개인기록', h2h: '상대전적', sihap: '시합날', trn: '대진표', award: '입상', member: '회원', rule: '규정', approve: '가입 승인', dues: '회비', book: '장부' };
 // 홈페이지 코드를 그대로 보여 주는 화면
 var SITE_PAGES = { log: 1, per: 1, h2h: 1, sihap: 1, trn: 1, award: 1, rule: 1 };
 // 아래 메뉴는 다섯 묶음. 묶음 안의 화면은 위에서 고른다
@@ -14,7 +14,6 @@ var TABS = [
   ['회원', ['member', 'rule', 'approve'], '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6"/>'],
   ['회계', ['dues', 'book'], '<path d="M5 4h13a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/>']
 ];
-// 빈 코트 조회는 앱에서만 된다 (브라우저는 송정 사이트를 직접 읽지 못한다)
 var lastPage = {};
 function isAdmin() { var u = Auth.user(); return !!u && u.role === 'admin'; }
 // 총무는 임원 가운데 회비·장부를 입력하는 사람. 가입 승인·대진표는 모든 임원이 한다
@@ -30,8 +29,6 @@ if (CONFIG.moneyOnly) TABS = [
   ['회비', ['dues'], '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>'],
   ['장부', ['book'], TABS[4][2]]
 ];
-// 송정 코트 조회는 앱에서만 된다 (브라우저는 송정 사이트를 직접 읽지 못한다). '대회'와 '회원' 사이에 둔다
-else if (window.Courts && Courts.available()) TABS.splice(3, 0, ['코트', ['court'], '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5v14M3 9h18M3 15h18"/>']);
 
 var ready = false, tab = TABS[0][1][0], asOf = '', filter = '재적', query = '';
 var now = new Date(), year = now.getFullYear(), month = now.getMonth() + 1;
@@ -363,7 +360,6 @@ function reviewView() {
 
 function tools() {
   if (SITE_PAGES[tab]) return '';
-  if (tab === 'court') return Courts.tools();
   if (tab === 'approve') return '';
   if (tab === 'rank') {
     if (!ready) return '<button data-act="reload">다시 시도</button>';
@@ -474,7 +470,7 @@ function drawMain() {
   $('main').hidden = site;
   if (!CONFIG.moneyOnly) Site.show(site ? tab : '');
   if (site) return;
-  $('main').innerHTML = account ? accountView() : { approve: function () { return canApprove() ? membersView() : '<div class="empty">관리자와 임원만 볼 수 있습니다.</div>'; }, rank: rankView, member: memberView, dues: duesView, book: bookView, court: function () { return Courts.view(); } }[tab]();
+  $('main').innerHTML = account ? accountView() : { approve: function () { return canApprove() ? membersView() : '<div class="empty">관리자와 임원만 볼 수 있습니다.</div>'; }, rank: rankView, member: memberView, dues: duesView, book: bookView }[tab]();
 }
 function draw() {
   // '가입 승인'은 관리자·임원에게만 보인다
@@ -568,11 +564,7 @@ var actions = {
     year = +at.slice(0, 4); month = +at.slice(5); tab = v; lastPage[groupOf(v)[0]] = v; account = false; review = null; notice = ''; editDues = false; form = null; confirmId = null; payForm = null; scrollTo(0, 0);
     if (v === 'member') loadMembers();
     if (v === 'approve') { members = null; roleDraft = {}; playerDraft = {}; dropId = null; roleNote = ''; loadMembers(); }
-    if (v === 'court') Courts.enter();
   },
-  courtDay: function (v) { Courts.move(+v); },
-  courtReload: function () { Courts.reload(); },
-  courtOpen: function () { Courts.open(); return false; },
   sort: function (v) {
     if (rankSort.c === v) rankSort.d = -rankSort.d;
     else rankSort = { c: v, d: v === 'rank' || v === 'grade' || v === 'name' ? 1 : -1 };
@@ -644,7 +636,6 @@ document.addEventListener('input', function (e) {
   if (e.target.id === 'p_name') newP.name = e.target.value;
   if (e.target.id === 'q') { query = e.target.value.trim(); drawMain(); }
   if (e.target.id === 'asOf') { asOf = e.target.value; drawMain(); }
-  if (e.target.id === 'courtDate') { Courts.pick(e.target.value); draw(); }
   var d = e.target.dataset;
   if (review && d.row !== undefined) review[d.row][d.k] = d.k === 'amount' ? num(e.target.value) : e.target.value;
 });
