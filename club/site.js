@@ -72,6 +72,7 @@ var Site = (function () {
 
   return {
     data: function (text) { json = text; version++; sync(); },
+    shift: function (y, smooth) { if (loaded && page) send({ type: 'shift', y: y, smooth: smooth }); },
     reload: function () { if (loaded) send({ type: 'reload' }); loadBrackets(); },
     // name이 비면 숨긴다
     show: function (name) {

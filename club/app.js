@@ -641,28 +641,40 @@ function pullBlocked() {
   return pulling || account || !!(form || payForm || review || editDues || newP) ||
     Object.keys(statusDraft).length + Object.keys(roleDraft).length + Object.keys(playerDraft).length > 0;
 }
+// 화면이 손가락을 따라 내려오고, 놓으면 튕기며 돌아간다. position 을 쓰므로 고정 버튼은 그대로다.
+function pullShift(y, smooth) {
+  var main = $('main');
+  main.style.position = 'relative';
+  main.style.transition = smooth ? 'top .35s cubic-bezier(.3,1.25,.5,1)' : 'none';
+  main.style.top = y + 'px';
+  if (!CONFIG.moneyOnly) Site.shift(y, smooth);
+}
 function pullMove(dy, end) {
   var el = $('pull');
-  if (pullBlocked()) { if (!pulling) el.hidden = true; return; }
+  if (pullBlocked()) { if (!pulling) { el.hidden = true; pullShift(0, true); } return; }
   if (!end) {
     pullDist = dy;
-    el.hidden = dy < 12;
+    var y = Math.round(Math.min(96, Math.max(0, dy) * .5));
+    pullShift(y, false);
+    el.hidden = y < 6;
     el.textContent = dy < PULL ? '↓ 당겨서 새로고침' : '↑ 놓으면 새로고침';
-    el.style.top = (document.querySelector('header').offsetHeight + 8) + 'px';
+    el.style.top = (document.querySelector('header').offsetHeight + Math.max(4, (y - 34) / 2)) + 'px';
     return;
   }
   var go = pullDist >= PULL;
   pullDist = 0;
-  if (go) refreshAll(); else el.hidden = true;
+  if (go) refreshAll(); else { el.hidden = true; pullShift(0, true); }
 }
 function refreshAll() {
   var el = $('pull');
   pulling = true; el.hidden = false; el.textContent = '새로고침 중…';
+  el.style.top = (document.querySelector('header').offsetHeight + 7) + 'px';
+  pullShift(48, true);
   var jobs = [load(), new Promise(function (done) { setTimeout(done, 600); })];
   if (!CONFIG.moneyOnly) Site.reload();
   var u = CONFIG.login && Auth.user();
   if (u) jobs.push(Auth.resume().then(function () { loadWaiting(); if (tab === 'approve') loadMembers(); return connect(); }));
-  var finish = function () { pulling = false; el.hidden = true; };
+  var finish = function () { pulling = false; el.hidden = true; pullShift(0, true); };
   Promise.all(jobs).then(finish, finish);
 }
 addEventListener('touchstart', function (e) {
