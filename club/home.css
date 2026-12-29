@@ -31,3 +31,19 @@ html:has(body.hp){background:#f6f7f4}
 .hp #version{position:static;margin-top:10px}
 @media(max-width:600px){body.hp{font-size:12.5px}.hp header{padding:10px 8px 0}.hp .hp-title{font-size:17px;margin-bottom:6px}.hp .hp-tabs a{padding:7px 8px;font-size:12.5px}.hp main{padding:4px 6px 20px}.hp header .tools,.hp nav{padding-left:0;padding-right:0}}
 .hp nav[hidden]{display:none}
+/* 가입 승인 화면: 글자와 줄 간격을 줄여 한 화면에 더 많이 */
+.hp main:has(select.role){font-size:12px}
+.hp main:has(select.role) .sum{margin:6px 0 0;padding:5px 10px}
+.hp main:has(select.role) .sum .big{font-size:16px}
+.hp main:has(select.role) .sec{margin:8px 0 3px;font-size:11px}
+.hp main .row:has(select.role){min-height:0;gap:6px;padding:3px 8px;margin-bottom:3px;line-height:1.3}
+.hp main .row:has(select.role) .sub{font-size:10.5px}
+.hp main select.role{width:auto;font-size:12px;padding:3px 6px;height:28px;border-radius:7px}
+.hp main .row.acct .line{gap:6px;margin:2px 0 0}
+.hp main .row.acct .line .who{width:100%}
+.hp main .row.acct .line .x{min-height:28px;min-width:52px;padding:2px;font-size:11.5px}
+.hp main:has(select.role) .empty{padding:10px 0;font-size:11px}
+.hp main .row.acct .grow{flex-basis:100%}
+.hp main .row.acct .grow .sub{display:inline;margin-left:6px}
+.hp main .row.acct .line{flex:1;flex-basis:0;min-width:0;margin:0}
+.hp main .row.acct > select.role{flex:none}

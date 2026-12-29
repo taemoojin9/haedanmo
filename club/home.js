@@ -32,3 +32,5 @@ var SITE_TABS=[['intro','소개'],['sihap','시합날'],['award','입상'],['ran
   watch.observe($('me'), { childList: true, subtree: true, characterData: true });
   watch.observe($('main'), { childList: true });
 })();
+// 아이폰은 16px보다 작은 선택칸을 누르면 화면이 확대되므로 자동 확대를 막는다
+if (/iPhone|iPad/.test(navigator.userAgent)) document.querySelector('meta[name=viewport]').content += ',maximum-scale=1';
