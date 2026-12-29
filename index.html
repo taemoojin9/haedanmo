@@ -27,6 +27,10 @@ td.l{text-align:left}
 label{display:block;font-size:12px;color:var(--mu);margin:8px 0 3px}
 input,select,textarea{width:100%;padding:9px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row>*{min-width:0}
+/* 아이폰의 날짜 칸은 그대로 두면 옆 칸보다 크고 카드 밖으로 나간다 */
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%}
+input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.2em}
 .btn{background:var(--ac);color:var(--acx);border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer;margin-top:12px}
 .btn.sm{padding:3px 9px;margin:0;font-size:12px;background:none;color:var(--mu);border:1px solid var(--ln)}
 .btn.sm.d{color:var(--rd)}
