@@ -236,7 +236,7 @@ function duesView() {
   // 연납은 장부에 한 번만 적혀 그달 금액이 0원이므로 인원과 낸 금액을 따로 보여 준다
   var yearly = done.filter(function (p) { return paid[p.id].annual; });
   var annual = yearly.length ? '연납 ' + yearly.length + '명 · ' + won(yearly.reduce(function (s, p) { return s + Store.annualPaid(year, p.id); }, 0)) : '';
-  var html = (demo ? DEMO_NOTE : '') + '<div class="sum"><div class="sub">' + month + '월 납부</div><div class="big">' + (sum || !annual ? won(sum) : annual) + '</div>' + (sum && annual ? '<div class="sub">' + annual + '</div>' : '') + '<div class="three">' +
+  var html = (demo ? DEMO_NOTE : '') + '<div class="sum"><div class="sub">' + month + '월 납부</div><div class="big same">' + (sum || !annual ? won(sum) : annual) + '</div>' + (sum && annual ? '<div class="sub">' + annual + '</div>' : '') + '<div class="three">' +
     '<div><span>납부</span>' + done.length + '명</div><div><span>미납</span>' + (members.length - done.length) + '명</div><div' + (canEdit() ? ' data-act="editDues"' : '') + '><span>월 / 연납</span>' + d.dues / 10000 + '만 / ' + d.annual / 10000 + '만<div class="sub">임원 월 ' + Store.officerDues() / 10000 + '만' + (canEdit() ? ' · 설정' : '') + '</div></div></div></div>';
   if (editDues) return html + '<label>월 회비 (원)</label><input id="dues" inputmode="numeric" value="' + d.dues + '"><label>연납 (원)</label><input id="annual" inputmode="numeric" value="' + d.annual + '">' +
     '<label>임원 월 회비 (원) · 연납 할인 없음</label><input id="officerDues" inputmode="numeric" value="' + Store.officerDues() + '">' +

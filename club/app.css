@@ -27,6 +27,7 @@ td.name,th.name{text-align:left}
 .sec{margin:18px 0 4px;font-size:12px;font-weight:700;color:var(--mu);display:flex;justify-content:space-between}
 .sum{margin:14px 0 4px;padding:14px;border-radius:16px;background:var(--soft)}
 .sum .big{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+.sum .big.same{font-size:inherit;font-weight:600}
 .sum .three{display:flex;margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
 .sum .three div{flex:1;font-variant-numeric:tabular-nums;font-weight:600}
 .sum .three span{display:block;font-size:11px;color:var(--mu);font-weight:400}
