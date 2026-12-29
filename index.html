@@ -201,26 +201,29 @@ function gt(g){return '<span class="g g'+g+'">'+g+'</span>'}
 function sorted(){return S.matches.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id})}
 function calc(asOf){var ev0=asOf||td(),cut=(S.seasons||[SEASON]).filter(function(d){return d<=ev0}).sort().pop()||'';
   var order=S.players.filter(function(p){return !p.guest}).map(function(p){return p.id}),st={},streak={},promo={},info={},proL=[],snap={},cur=null,init=null;
+  // 휴회·탈회자는 순위에서 빼고 센다. 마지막에는 현재 회원 맨 아래로 내린다(휴회, 탈회 차례)
+  var off={};S.players.forEach(function(p){if(isOff(p))off[p.id]=p.status=='휴회'?1:2});
+  function rkOf(id){var n=0;for(var i=0;i<order.length&&order[i]!=id;i++)if(!off[order[i]])n++;return n+1}
   init=order.slice();S.players.forEach(function(p){st[p.id]={w:0,l:0,pt:0,b:0}});S.adj.forEach(function(a){if((!asOf||a.date<=asOf)&&(!cut||a.date>=cut)&&st[a.p]){st[a.p].pt+=a.pts;st[a.p].b+=a.pts}});
   evs().filter(function(m){return !asOf||m.date<=asOf}).forEach(function(m){
     if(cur!==null&&m.date!==cur)snap[cur]=order.slice();cur=m.date;
-    if(m.mv){var i0=order.indexOf(m.p);if(i0>=0){info[m.id]={from:i0+1};order.splice(i0,1);order.splice(Math.min(Math.max(m.to-1,0),order.length),0,m.p)}return}
+    if(m.mv){var i0=order.indexOf(m.p);if(i0>=0){info[m.id]={from:rkOf(m.p)};order.splice(i0,1);order.splice(Math.min(Math.max(m.to-1,0),order.length),0,m.p);info[m.id].to=rkOf(m.p)}return}
     var L=P(m.l),W=P(m.w);if(!L||!W)return;
     var inS=!cut||m.date>=cut;if(inS){st[m.w].w++;st[m.l].l++}
     var gw=m.gw||W.guest,gl=m.gl||L.guest,pw=gw?0:BASE[m.lg||L.grade]+(m.fmt==6?1:0),pl=gl?0:1;
-    info[m.id]={rw:gw?0:order.indexOf(m.w)+1,rl:gl?0:order.indexOf(m.l)+1,pw:pw,pl:pl};if(inS){st[m.w].pt+=pw;st[m.l].pt+=pl}if(gw||gl)return;
+    info[m.id]={rw:gw?0:rkOf(m.w),rl:gl?0:rkOf(m.l),pw:pw,pl:pl};if(inS){st[m.w].pt+=pw;st[m.l].pt+=pl}if(gw||gl)return;
     var k=[m.w,m.l].sort().join('-'),iw=order.indexOf(m.w),il=order.indexOf(m.l);
     var s=streak[k];
     if(s&&s.w==m.w)s.c++;else streak[k]=s={w:m.w,c:1};s.mid=m.id;
     if(iw<il){if(s.c>1)s.c=1;return}
-    if(s.c>=2){order.splice(iw,1);order.splice(il,0,m.w);promo[m.id]=dn(W.name)+' ↑ '+dn(L.name)+' 위로 승급 ('+(il+1)+'위)';info[m.id].pr=1;proL.push({d:m.date,w:dn(W.name),l:dn(L.name)});
+    if(s.c>=2){order.splice(iw,1);order.splice(il,0,m.w);promo[m.id]=dn(W.name)+' ↑ '+dn(L.name)+' 위로 승급 ('+rkOf(m.w)+'위)';info[m.id].pr=1;proL.push({d:m.date,w:dn(W.name),l:dn(L.name)});
       streak[k]=null}
   });
-  if(cur!==null)snap[cur]=order.slice();Object.keys(streak).forEach(function(k){var q=streak[k];if(!q)return;var a=k.split('-').map(Number),lo2=a[0]==q.w?a[1]:a[0],iw2=order.indexOf(q.w),il2=order.indexOf(lo2);if(il2>=0&&iw2>il2&&info[q.mid])info[q.mid].pd=1});var ds=Object.keys(snap).sort(),prev=ds.length>1?snap[ds[ds.length-2]]:(ds.length==1?init:null);return{order:order,st:st,promo:promo,info:info,snap:snap,dates:ds,init:init,prev:prev,proL:proL,reset:!!cut}
+  if(cur!==null)snap[cur]=order.slice();Object.keys(streak).forEach(function(k){var q=streak[k];if(!q)return;var a=k.split('-').map(Number),lo2=a[0]==q.w?a[1]:a[0],iw2=order.indexOf(q.w),il2=order.indexOf(lo2);if(il2>=0&&iw2>il2&&info[q.mid])info[q.mid].pd=1});var ds=Object.keys(snap).sort(),prev=ds.length>1?snap[ds[ds.length-2]]:(ds.length==1?init:null);return{order:[0,1,2].reduce(function(a,g){return a.concat(order.filter(function(id){return (off[id]||0)==g}))},[]),raw:order,st:st,promo:promo,info:info,snap:snap,dates:ds,init:init,prev:prev,proL:proL,reset:!!cut}
 }
 function optsAll(order,sel){var ao=order.filter(function(id){return !isOff(P(id))}),so=ao.concat(order.filter(function(id){return P(id).status=='휴회'}),order.filter(function(id){return P(id).status=='탈회'}));return '<option value="">선택</option>'+so.map(function(id){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(isOff(p)?p.status+' ':(ao.indexOf(id)+1)+'위 ')+esc(dn(p.name))+' ('+p.grade+')</option>'}).join('')} function opts(order,sel){var ao=order.filter(function(id){return !isOff(P(id))});return '<option value="">선택</option>'+ao.map(function(id,i){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(i+1)+'위 '+esc(dn(p.name))+' ('+p.grade+')</option>'}).join('')}
 function offList(){var off=S.players.filter(function(p){return !p.guest&&isOff(p)});if(!off.length)return '';
-  return '<div class="card wrap"><b>휴회·탈회 회원</b> <span class="mu">랭킹 없음 · 복귀하면 최하위부터 다시 시작합니다</span><table><tr><th>이름</th><th>등급</th><th>상태</th></tr>'+off.map(function(p){return '<tr><td class="l">'+esc(dn(p.name))+'</td><td>'+gt(p.grade)+'</td><td>'+esc(p.status)+'</td></tr>'}).join('')+'</table></div>'}
+  return '<div class="card wrap"><b>휴회·탈회 회원</b> <span class="mu">랭킹 없음 · 현재 회원 맨 아래로 내려가고, 복귀하면 꼴찌부터 다시 시작합니다</span><table><tr><th>이름</th><th>등급</th><th>상태</th></tr>'+off.map(function(p){return '<tr><td class="l">'+esc(dn(p.name))+'</td><td>'+gt(p.grade)+'</td><td>'+esc(p.status)+'</td></tr>'}).join('')+'</table></div>'}
 
 var sihapData=null,sihapLoading=false;
 function loadSihap(){if(sihapData||sihapLoading)return;sihapLoading=true;
@@ -320,7 +323,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
   if(tab=='log'){
     var ms=evs(),d='',n=0,no={},cn={};ms.forEach(function(m){if(m.mv)return;cn[m.date]=(cn[m.date]||0)+1;no[m.id]=cn[m.date]});if(logRev)ms.reverse();h='<div class="card"><div style="text-align:right;margin-bottom:6px"><button class="btn sm" onclick="logRev=!logRev;draw()">'+(logRev?'↓ 오래된 순으로':'↑ 최신 순으로')+'</button></div>';
     if(!ms.length)h+='<span class="mu">기록된 경기가 없습니다.</span>';
-    ms.forEach(function(m){if(m.date!=d){d=m.date;n=0;h+='<div class="date">'+d+'</div>'+daySum(C,d)}n++;if(m.mv){var fi=(C.info[m.id]||{}).from;h+='<div class="m"><span class="n" style="width:auto">순위 조정</span><span class="p"><b>'+pn(m.p)+'</b> '+(fi?fi+'위 → ':'→ ')+m.to+'위</span>'+(canW?'<button class="btn sm d" onclick="delV('+m.id+')">삭제</button>':'')+'</div>';return}
+    ms.forEach(function(m){if(m.date!=d){d=m.date;n=0;h+='<div class="date">'+d+'</div>'+daySum(C,d)}n++;if(m.mv){var fi=(C.info[m.id]||{}).from;h+='<div class="m"><span class="n" style="width:auto">순위 조정</span><span class="p"><b>'+pn(m.p)+'</b> '+(fi?fi+'위 → ':'→ ')+((C.info[m.id]||{}).to||m.to)+'위</span>'+(canW?'<button class="btn sm d" onclick="delV('+m.id+')">삭제</button>':'')+'</div>';return}
       h+='<div class="m"><span class="n">'+no[m.id]+'경기</span><span class="p"><span class="w">'+pn(m.w)+'</span> <span class="mu">승 <b class="w">+'+((C.info[m.id]||{}).pw||0)+'</b></span> · <span class="ls">'+pn(m.l)+'</span> <span class="mu">+'+((C.info[m.id]||{}).pl||0)+'</span> <span class="mu">'+m.fmt+'게임'+(m.score?' · '+esc(m.score):'')+'</span></span>'+(canW?'<button class="btn sm d" onclick="delM('+m.id+')">삭제</button>':'')+''+(C.promo[m.id]?'<div class="pro">'+esc(C.promo[m.id])+'</div>':'')+'</div>'});
     h+='</div>'
   }
@@ -680,9 +683,9 @@ function joinedOf(id){var p=P(id);if(p&&p.joined)return p.joined;var f='';S.matc
 function setJ(id,v){var p=P(id);if(!p)return;if(v)p.joined=v;else delete p.joined;save();draw()}
 function joinCell(p){var f=p.joined?'':joinedOf(p.id);return '<input type="date" value="'+(p.joined||'')+'" onchange="setJ('+p.id+',this.value)" style="width:132px">'+(f?'<div class="mu" style="font-size:11px">첫 경기 '+f+'</div>':'')}
 function td(){var n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')}
-function mvR(id,d){var C=calc(),t=C.order.indexOf(id)+d;if(t<0||t>=C.order.length)return;
+function mvR(id,d){var C=calc(),t=C.order.indexOf(id)+d;if(t<0||t>=C.order.length||isOff(P(id))||isOff(P(C.order[t])))return;
   var ds=[td()].concat(S.matches.map(function(m){return m.date}),S.moves.map(function(v){return v.date})).sort();
-  S.moves.push({id:S.nid++,date:ds[ds.length-1],p:id,to:t+1,memo:'수동 조정'});save();draw()}
+  S.moves.push({id:S.nid++,date:ds[ds.length-1],p:id,to:C.raw.indexOf(C.order[t])+1,memo:'수동 조정'});save();draw()}
 function mv(i,d){var j=i+d;if(j<0||j>=S.players.length)return;var t=S.players[i];S.players[i]=S.players[j];S.players[j]=t;save();draw()}
 function delP(id){var p=P(id);if(!p)return;
   if(p.guest){var keep=S.players.find(function(x){return x.id!=id&&!x.guest&&canon(x.name)==canon(p.name)});
