@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-29T08:23:21+09:00",
+ "updatedAt": "2026-12-29T10:49:20+09:00",
  "tournaments": [
   {
    "title": "위단테 남자단식 4그룹",
@@ -11,7 +11,9 @@
    "venue": "경북대학교",
    "url": "https://www.wedante.com/tournament/64",
    "applyEnd": "2027-01-14",
-   "applicants": [],
+   "applicants": [
+    "김병식"
+   ],
    "ambiguous": [],
    "applicantsKnown": true,
    "applicantStatus": null,
