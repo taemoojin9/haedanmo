@@ -94,6 +94,10 @@ var Store = (function () {
     },
     duesOf: function (id) { return this.isOfficer(id) ? this.officerDues() : data.dues; },
     annualOf: function (id) { return this.isOfficer(id) ? this.officerDues() * 12 : data.annual; },
+    // 그 해 연납으로 낸 금액 (장부에는 입금일에 한 줄로 들어 있다)
+    annualPaid: function (year, id) {
+      return data.entries.reduce(function (s, e) { return +e.annual === year && +e.member === +id ? s + e.amount : s; }, 0);
+    },
     setCarry: function (year, v) { data.carry[year] = v; save(); },
     payMonth: function (month, id, amount, date, memo, note) {
       var m = data.paid[month] = data.paid[month] || {};

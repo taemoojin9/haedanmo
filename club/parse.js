@@ -1,6 +1,42 @@
+// 거래 1건 상세 화면(카카오뱅크 '거래시각·거래금액·거래 후 잔액'). 그 화면이 아니면 null
+function parseDetail(items) {
+  function bare(it) { return it.t.replace(/\s/g, ''); }
+  function cy(it) { return it.y + it.h / 2; }
+  // 이름표와 같은 높이에 있는 글자 (글자 읽기에 따라 이름표와 값이 한 덩어리이기도 하다)
+  function valueOf(label) {
+    var head = items.filter(function (it) { return bare(it).indexOf(label) === 0; })[0];
+    if (!head) return null;
+    var line = items.filter(function (it) { return Math.abs(cy(it) - cy(head)) < head.h * 0.8; })
+      .sort(function (a, b) { return a.x - b.x; });
+    return { y: head.y, text: line.map(bare).join('').replace(label, '') };
+  }
+  function money(v) {
+    var m = v && v.text.match(/([-−–])?(\d{1,3}(?:[,.]\d{3})+|\d+)/);
+    return m ? { n: +m[2].replace(/[,.]/g, ''), minus: !!m[1] } : null;
+  }
+  var when = valueOf('거래시각') || valueOf('거래일시'), amount = money(valueOf('거래금액'));
+  if (!when || !amount) return null;
+  var d = when.text.match(/(20\d\d)[.\-\/년](\d{1,2})[.\-\/월](\d{1,2})일?(?:\([월화수목금토일]\))?(?:(\d{1,2}):(\d\d))?/);
+  if (!d) return null;
+  var kind = valueOf('거래구분'), balance = money(valueOf('거래후잔액'));
+  kind = kind ? kind.text : '';
+  // 보낸 사람(제목)은 '거래시각' 위에서 가장 큰 글자
+  var title = items.filter(function (it) { return it.y > 0.04 && cy(it) < when.y && !/메모할|^\d/.test(it.t.trim()); })
+    .sort(function (a, b) { return b.h - a.h; })[0];
+  var out = amount.minus || /출금|결제/.test(kind) || (!!kind && !/입금|이자|캐시백/.test(kind));
+  return [{
+    date: d[1] + '-' + d[2].padStart(2, '0') + '-' + d[3].padStart(2, '0'),
+    time: d[4] ? d[4].padStart(2, '0') + ':' + d[5] : '',
+    name: title ? title.t.trim() : '', amount: amount.n, type: out ? 'out' : 'in',
+    balance: balance ? balance.n : null, check: kind ? '' : '입금인지 출금인지 확인하세요'
+  }];
+}
+
 // 은행 거래내역 캡처에서 읽은 글자(위치 포함)를 거래 목록으로 바꾼다.
 // 목록은 위가 최신이고, 오른쪽에 금액과 그 아래 거래 후 잔액이 있다고 본다.
 function parseStatement(items, today) {
+  var one = parseDetail(items);
+  if (one) return one;
   var DATE = /^(?:(20\d\d)\s*[.\-\/년]\s*)?(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})\s*일?(?:\s*\([월화수목금토일]\)|\s*[월화수목금토일]요일)?(?=$|\s)/;
   var TIME = /(?:^|\s)([01]?\d|2[0-3]):([0-5]\d)/;
   var MONEY = /^(잔액\s*)?([-−–+])?\s*(\d{1,3}(?:[,.]\d{3})+|\d+)\s*원$/;

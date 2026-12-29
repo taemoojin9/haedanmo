@@ -3,7 +3,7 @@ var RANK_URL = 'https://firestore.googleapis.com/v1/projects/haedanmo/databases/
 var CACHE = 'haedanmo-rank-cache';
 
 // 화면 하나하나
-var TITLES = { rank: '랭킹', log: '기록', per: '개인기록', h2h: '상대전적', sihap: '시합날', trn: '대진표', award: '입상', member: '회원', rule: '규정', approve: '가입 승인', dues: '회비', book: '장부' };
+var TITLES = { rank: '랭킹', log: '기록', per: '개인기록', h2h: '상대전적', sihap: '시합날', trn: '대진표', award: '입상', member: '회원', rule: '규정', approve: '가입 승인', court: '송정 코트', dues: '회비', book: '장부' };
 // 홈페이지 코드를 그대로 보여 주는 화면
 var SITE_PAGES = { log: 1, per: 1, h2h: 1, sihap: 1, trn: 1, award: 1, rule: 1 };
 // 아래 메뉴는 다섯 묶음. 묶음 안의 화면은 위에서 고른다
@@ -29,6 +29,8 @@ if (CONFIG.moneyOnly) TABS = [
   ['회비', ['dues'], '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>'],
   ['장부', ['book'], TABS[4][2]]
 ];
+// 송정 코트는 안드로이드 임원용에만 있다. '대회'와 '회원' 사이에 둔다
+else if (window.Courts) TABS.splice(3, 0, ['코트', ['court'], '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5v14M3 9h18M3 15h18"/>']);
 
 var ready = false, tab = TABS[0][1][0], asOf = '', filter = '재적', query = '';
 var now = new Date(), year = now.getFullYear(), month = now.getMonth() + 1;
@@ -231,7 +233,10 @@ function duesView() {
   var members = demo || roster().filter(function (p) { return statusOf(p) === '재적' || paid[p.id]; });
   var done = members.filter(function (p) { return paid[p.id]; });
   var sum = done.reduce(function (s, p) { return s + paid[p.id].amount; }, 0);
-  var html = (demo ? DEMO_NOTE : '') + '<div class="sum"><div class="sub">' + month + '월 납부</div><div class="big">' + won(sum) + '</div><div class="three">' +
+  // 연납은 장부에 한 번만 적혀 그달 금액이 0원이므로 인원과 낸 금액을 따로 보여 준다
+  var yearly = done.filter(function (p) { return paid[p.id].annual; });
+  var annual = yearly.length ? '연납 ' + yearly.length + '명 · ' + won(yearly.reduce(function (s, p) { return s + Store.annualPaid(year, p.id); }, 0)) : '';
+  var html = (demo ? DEMO_NOTE : '') + '<div class="sum"><div class="sub">' + month + '월 납부</div><div class="big">' + (sum || !annual ? won(sum) : annual) + '</div>' + (sum && annual ? '<div class="sub">' + annual + '</div>' : '') + '<div class="three">' +
     '<div><span>납부</span>' + done.length + '명</div><div><span>미납</span>' + (members.length - done.length) + '명</div><div' + (canEdit() ? ' data-act="editDues"' : '') + '><span>월 / 연납</span>' + d.dues / 10000 + '만 / ' + d.annual / 10000 + '만<div class="sub">임원 월 ' + Store.officerDues() / 10000 + '만' + (canEdit() ? ' · 설정' : '') + '</div></div></div></div>';
   if (editDues) return html + '<label>월 회비 (원)</label><input id="dues" inputmode="numeric" value="' + d.dues + '"><label>연납 (원)</label><input id="annual" inputmode="numeric" value="' + d.annual + '">' +
     '<label>임원 월 회비 (원) · 연납 할인 없음</label><input id="officerDues" inputmode="numeric" value="' + Store.officerDues() + '">' +
@@ -241,7 +246,7 @@ function duesView() {
     '<button class="primary" data-act="setDues">저장</button><button class="x" data-act="cancelDues">닫기</button>';
   html += members.filter(function (p) { return !paid[p.id]; }).concat(done).map(function (p) {
     var on = paid[p.id];
-    return '<div class="row"><span class="g">' + p.grade + '</span><span class="grow">' + esc(dn(p.name)) + (Store.isOfficer(p.id) ? ' · ' + esc(Store.officerTitle(p.id)) : '') + (on ? '<div class="sub">' + on.date + ' · ' + (on.annual ? '연납' : on.pre ? '일괄 체크' : won(on.amount)) + (on.memo ? ' · ' + esc(on.memo) : '') + (on.note ? ' · ' + esc(on.note) : '') + '</div>' : '') +
+    return '<div class="row"><span class="g">' + p.grade + '</span><span class="grow">' + esc(dn(p.name)) + (Store.isOfficer(p.id) ? ' · ' + esc(Store.officerTitle(p.id)) : '') + (on ? '<div class="sub">' + on.date + ' · ' + (on.annual ? '연납 ' + won(Store.annualPaid(year, p.id)) : on.pre ? '일괄 체크' : won(on.amount)) + (on.memo ? ' · ' + esc(on.memo) : '') + (on.note ? ' · ' + esc(on.note) : '') + '</div>' : '') +
       '</span><button class="check' + (on ? ' on' : '') + '" ' + (canEdit() ? 'data-act="paid"' : 'disabled') + ' data-id="' + p.id + '">' + (on ? '✓ 납부' : '미납') + '</button></div>';
   }).join('');
   return html;
@@ -344,7 +349,7 @@ async function readShots(files) {
     var rows = [];
     for (var i = 0; i < files.length; i++) rows = rows.concat(parseStatement(await ocr.postMessage(await toBase64(files[i])), td()));
     if (rows.length) { review = prepare(rows); notice = ''; tab = 'book'; lastPage[groupOf(tab)[0]] = tab; }
-    else notice = '거래를 찾지 못했습니다. 거래내역 목록이 보이는 화면을 올려 주세요.';
+    else notice = '거래를 찾지 못했습니다. 거래내역 목록이나 거래 1건의 상세 화면을 올려 주세요.';
   } catch (e) { notice = '캡처를 읽지 못했습니다.'; }
   $('status').textContent = '';
   scrollTo(0, 0);
@@ -365,6 +370,7 @@ function reviewView() {
 
 function tools() {
   if (SITE_PAGES[tab]) return '';
+  if (tab === 'court') return '';
   if (tab === 'approve') return '';
   if (tab === 'rank') {
     if (!ready) return '<button data-act="reload">다시 시도</button>';
@@ -475,7 +481,7 @@ function drawMain() {
   $('main').hidden = site;
   if (!CONFIG.moneyOnly) Site.show(site ? tab : '');
   if (site) return;
-  $('main').innerHTML = account ? accountView() : { approve: function () { return canApprove() ? membersView() : '<div class="empty">관리자와 임원만 볼 수 있습니다.</div>'; }, rank: rankView, member: memberView, dues: duesView, book: bookView }[tab]();
+  $('main').innerHTML = account ? accountView() : { approve: function () { return canApprove() ? membersView() : '<div class="empty">관리자와 임원만 볼 수 있습니다.</div>'; }, rank: rankView, member: memberView, dues: duesView, book: bookView, court: function () { return ''; } }[tab]();
 }
 function draw() {
   // '가입 승인'은 관리자·임원에게만 보인다
@@ -488,6 +494,7 @@ function draw() {
   drawMe();
   drawMain();
   movePill();
+  if (window.Courts) Courts.show(tab === 'court' && !account);
   if (!CONFIG.moneyOnly) Site.show(!account && SITE_PAGES[tab] ? tab : '');   // 제목줄 높이가 정해진 뒤 자리 맞춤
 }
 function movePill() {
