@@ -350,7 +350,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
       h+='<div class="card"><b>새 대진표 (16강 토너먼트 · 시드 4명)</b><div class="mu" style="margin:2px 0 4px">임원·관리자가 만들 수 있고, 승자 입력과 삭제는 관리자만 할 수 있습니다.</div><div class="row"><div><label>대회 이름</label><input id="tn_n" placeholder="예: 12월 정기 대회"></div><div><label>날짜</label><input type="date" id="tn_d" value="'+dt+'"></div></div><div class="row"><div><label>게임 수</label><select id="tn_f"><option value="6">6게임</option><option value="4">4게임</option></select></div><div></div></div><label>참가자 (8~16명, 시드는 랭킹 상위 4명: 1번 시드 1번 자리, 2번 시드 16번 자리, 4번 시드 8번 자리, 3번 시드 9번 자리) <span id="trc">0명 선택</span></label><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;max-height:260px;overflow-y:auto;padding:6px;border:1px solid var(--ln);border-radius:8px">'+chk+'</div><div style="margin-top:8px"><button class="btn sm" onclick="selPlayers(16)">상위 16명 선택</button> <button class="btn sm" onclick="selPlayers(0)">전체 해제</button></div><button class="btn" onclick="mkBr()">대진표 만들기</button><div class="msg '+(trErr?'e':'')+'">'+trMsg+'</div></div>'}
     if(!brsL.length)h+='<div class="card"><span class="mu">만든 대진표가 없습니다.</span></div>';
     else{h+='<div class="card"><label>대진표 선택</label><select onchange="trId=+this.value;draw()">'+brsL.map(function(b){return '<option value="'+b.id+'"'+(b.id==cur.id?' selected':'')+'>'+esc(b.name)+' · '+b.date+'</option>'}).join('')+'</select></div>'+
-      '<div class="card"><div style="margin-bottom:8px"><b>'+esc(cur.name)+'</b> <span class="mu">'+cur.date+' · '+cur.fmt+'게임 · 시드 '+cur.seeds.map(function(id,i){return (i+1)+' '+(P(id)?esc(dn(P(id).name)):'?')}).join(' · ')+'</span></div>'+brHtml(cur)+(brCan()?'<p class="mu">이름 옆에 두 사람의 스코어를 넣으면 이긴 사람이 다음 칸으로 올라가고 경기 기록에 자동으로 들어갑니다. 스코어를 모두 지우면 취소됩니다. 스코어 없이 이름만 눌러도 됩니다.</p>':'')+(canW||window.CAN_DROP?'<button class="btn sm d" onclick="delBr('+cur.id+')">'+(brDel==cur.id?'한 번 더 누르면 삭제됩니다':'대진표 삭제')+'</button>':'')+'</div>'}
+      '<div class="card"><div style="margin-bottom:8px"><b>'+esc(cur.name)+'</b> <span class="mu">'+cur.date+' · '+cur.fmt+'게임 · 시드 '+cur.seeds.map(function(id,i){return (i+1)+' '+(P(id)?esc(dn(P(id).name)):'?')}).join(' · ')+'</span></div>'+brHtml(cur)+(brCan()?'<p class="mu">이름 옆에 두 사람의 스코어를 넣으면 이긴 사람이 다음 칸으로 올라가고 경기 기록에 자동으로 들어갑니다. 16강에서 진 사람은 아래 패자조로 갑니다. 우승 10점, 준우승 5점, 패자조 우승 2점은 결과가 나오면 자동으로 더해집니다. 스코어를 모두 지우면 취소됩니다. 스코어 없이 이름만 눌러도 됩니다.</p>':'')+(canW||window.CAN_DROP?'<button class="btn sm d" onclick="delBr('+cur.id+')">'+(brDel==cur.id?'한 번 더 누르면 삭제됩니다':'대진표 삭제')+'</button>':'')+'</div>'}
   }
   if(tab=='per'){
     var pp=perP&&P(perP)?+perP:0;
@@ -392,7 +392,7 @@ function draw(){
   var RO=['intro','sihap','award','rank','rule','acct','log','h2h','per','trn'];if(WANT&&(canW||RO.indexOf(WANT)>=0)){tab=WANT;WANT=''}if(!canW&&RO.indexOf(tab)<0)tab='intro';
   document.getElementById('nav').innerHTML=TABS.filter(function(t){return t[0]=='acct'?!!CUR:canW||(t[0]=='join'&&canMake())||RO.indexOf(t[0])>=0}).map(function(t){return '<button class="'+(t[0]==tab?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
   var d=document.getElementById('f_d');if(d)dt=d.value;
-  var brO=document.getElementById('brw'),brX=brO?brO.scrollLeft:0;document.getElementById('main').innerHTML=view();if(brX&&(brO=document.getElementById('brw')))brO.scrollLeft=brX;var gs=document.getElementById('gscr');if(gs)gs.scrollLeft=gs.scrollWidth
+  var brX=['brw','brw5'].map(function(k){var e=document.getElementById(k);return e?e.scrollLeft:0});document.getElementById('main').innerHTML=view();['brw','brw5'].forEach(function(k,i){var e=document.getElementById(k);if(e&&brX[i])e.scrollLeft=brX[i]});var gs=document.getElementById('gscr');if(gs)gs.scrollLeft=gs.scrollWidth
 }
 function go(t){WANT='';if(t=='join'){location.href='club/?account=1';return}if(t=='acct'){location.href='club/';return}tab=t;msg='';mtype='';irMsg='';rlMsg='';draw()}
 function say(m,e){msg=m;mtype=e?'e':''}
@@ -606,16 +606,30 @@ function brAdd(b){S.brs.push(b);save()}
 function brSave(b){save()}
 function brRemove(id){S.brs=S.brs.filter(function(b){return b.id!=id})}
 function sh(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
-function brPart(b,r,i){return r==0?[b.slots[2*i],b.slots[2*i+1]]:[brAdv(b,r-1,2*i),brAdv(b,r-1,2*i+1)]}
-function brAdv(b,r,i){var p=brPart(b,r,i);if(p[0]&&p[1])return b.res[r+'-'+i]||0;return r==0?(p[0]||p[1]||0):0}  // 부전승은 16강에만 있다. 그 뒤의 빈자리는 아직 안 정해진 상대
-function brSync(b){for(var r=0;r<4;r++)for(var i=0;i<(8>>r);i++){
+// 칸 번호: 0~3은 본선(16강~결승), 5~7은 패자조(8강~결승). 패자조에는 16강에서 실제로 진 사람만 간다(부전승으로 올라간 사람은 빠진다)
+var BR_R=[[0,8],[1,4],[2,2],[3,1],[5,4],[6,2],[7,1]];
+function brReal(b,i){return !!(b.slots[2*i]&&b.slots[2*i+1])}
+function brLos(b){var n=0;for(var i=0;i<8;i++)n+=brReal(b,i);return n}   // 패자조 인원. 2명 이상이라야 연다
+function brLose(b,i){var p=brPart(b,0,i),w=b.res['0-'+i];return p[0]&&p[1]&&w?(w==p[0]?p[1]:p[0]):0}
+function brHas(b,r,i){return r==4?brReal(b,i):brHas(b,r-1,2*i)||brHas(b,r-1,2*i+1)}   // 패자조의 이 칸에 올 사람이 있는지
+function brPart(b,r,i){return r==5?[brLose(b,2*i),brLose(b,2*i+1)]:r==0?[b.slots[2*i],b.slots[2*i+1]]:[brAdv(b,r-1,2*i),brAdv(b,r-1,2*i+1)]}
+function brAdv(b,r,i){var p=brPart(b,r,i);if(p[0]&&p[1])return b.res[r+'-'+i]||0;if(r>4)return brHas(b,r-1,2*i)&&brHas(b,r-1,2*i+1)?0:(p[0]||p[1]||0);return r==0?(p[0]||p[1]||0):0}  // 부전승은 16강에만 있다. 그 뒤의 빈자리는 아직 안 정해진 상대
+function brSync(b){for(var x=0;x<BR_R.length;x++)for(var r=BR_R[x][0],i=0;i<BR_R[x][1];i++){
     var k=r+'-'+i,p=brPart(b,r,i),ok=p[0]&&p[1],mid=b.mids[k];
     if(!ok||(b.res[k]&&b.res[k]!=p[0]&&b.res[k]!=p[1]))delete b.res[k];
     if(!b.res[k])delete b.sc[k];
     if(b.res[k]){var w=b.res[k],l=w==p[0]?p[1]:p[0],m=mid?S.matches.find(function(x){return x.id==mid}):null;
       if(m){var ow=m.w,ol=m.l,ogw=m.gw,ogl=m.gl;m.w=w;m.l=l;m.date=b.date;m.fmt=b.fmt;m.score=b.sc[k]||'';m.gw=((w==ow?ogw:w==ol?ogl:0)||(P(w)&&P(w).guest))?1:0;m.gl=((l==ol?ogl:l==ow?ogw:0)||(P(l)&&P(l).guest))?1:0}
       else{m=stampM({id:S.nid++,date:b.date,w:w,l:l,fmt:b.fmt,score:b.sc[k]||'',br:b.id,bk:k,lg:P(l).grade});S.matches.push(m);b.mids[k]=m.id}
-    }else if(mid){S.matches=S.matches.filter(function(x){return x.id!=mid});delete b.mids[k]}}}
+    }else if(mid){S.matches=S.matches.filter(function(x){return x.id!=mid});delete b.mids[k]}}
+  brAward(b)}
+// 월례대회 입상 점수는 '점수 추가' 내역으로 넣는다(대진표마다 우승·준우승·패자조 우승 한 줄씩). 게스트에게는 주지 않는다
+function brAward(b){var f=brPart(b,3,0),w=brAdv(b,3,0);
+  [['win',w,10,'월례대회 우승'],['run',w?(w==f[0]?f[1]:f[0]):0,5,'월례대회 준우승'],['los',brLos(b)>1?brAdv(b,7,0):0,2,'월례대회 패자조 우승']].forEach(function(x){
+    var p=x[1]&&P(x[1]),a=S.adj.find(function(o){return o.br==b.id&&o.bk==x[0]});
+    if(!p||p.guest){if(a)S.adj=S.adj.filter(function(o){return o!=a})}
+    else if(a){a.p=p.id;a.date=b.date;a.pts=x[2]}
+    else S.adj.push({id:S.nid++,date:b.date,p:p.id,pts:x[2],memo:x[3],br:b.id,bk:x[0]})})}
 function brCan(){return canW||!!window.CAN_EDIT}   // CAN_EDIT: 앱의 임원·관리자, CAN_DROP: 앱의 관리자
 function brDone(b){brSync(b);brSave(b);draw()}
 function setWin(bid,r,i,pid){var b=brList().find(function(x){return x.id==bid});if(!b||!brCan())return;var k=r+'-'+i;delete b.sc[k];if(b.res[k]==pid)delete b.res[k];else b.res[k]=pid;brDone(b)}
@@ -642,21 +656,23 @@ function mkBr(){var ids=Array.from(document.querySelectorAll('.tp:checked')).map
   var oi=0;for(var j=0;j<16;j++)if(slots[j]==-1)slots[j]=others[oi++];
   var b={id:newBrId(),name:nm||(d+' 대회'),date:d,fmt:f,slots:slots,seeds:seeds,res:{},sc:{},mids:{}};
   brAdd(b);trId=b.id;dt=d;trErr=false;trMsg='대진표를 만들었습니다.';draw()}
-function delBr(id){if(brDel!=id){brDel=id;trErr=true;trMsg='한 번 더 누르면 대진표와 그 경기 기록이 삭제됩니다.';return draw()}brDel=null;S.matches=S.matches.filter(function(m){return m.br!=id});brRemove(id);trId=null;trErr=false;trMsg='삭제했습니다.';save();draw()}
-function brHtml(b){var nm=['16강','8강','4강','결승'],H=8*84,sd=b.seeds,h='<div id="brw" style="overflow-x:auto"><div style="display:flex;gap:8px;min-width:'+(4*140+110)+'px">';
-  for(var r=0;r<4;r++){h+='<div style="flex:0 0 132px"><div class="mu" style="text-align:center;margin-bottom:4px"><b>'+nm[r]+'</b></div><div style="height:'+H+'px;display:flex;flex-direction:column;justify-content:space-around">';
-    for(var i=0;i<(8>>r);i++){var p=brPart(b,r,i),k=r+'-'+i,ok=p[0]&&p[1],w=ok?b.res[k]:0,pt=w?/^(\d+):(\d+)$/.exec(b.sc[k]||''):null;
-      h+='<div style="border:1px solid var(--ln);border-radius:8px;background:var(--card);overflow:hidden">';
+function delBr(id){if(brDel!=id){brDel=id;trErr=true;trMsg='한 번 더 누르면 대진표와 그 경기 기록, 입상 점수가 삭제됩니다.';return draw()}brDel=null;S.matches=S.matches.filter(function(m){return m.br!=id});S.adj=S.adj.filter(function(a){return a.br!=id});brRemove(id);trId=null;trErr=false;trMsg='삭제했습니다.';save();draw()}
+function brHtml(b){var n=brLos(b);
+  return brDraw(b,0,['16강','8강','4강','결승'],'우승')+'<div style="margin:16px 0 8px;padding-top:12px;border-top:1px solid var(--ln)"><b>패자조</b> <span class="mu">'+(n>1?'16강에서 진 '+n+'명':'16강에서 지는 사람이 2명 이상일 때 열립니다.')+'</span></div>'+(n>1?brDraw(b,5,['8강','4강','결승'],'패자조 우승'):'')}
+function brDraw(b,r0,nm,ttl){var n0=r0?4:8,rn=nm.length,H=n0*84,sd=b.seeds,h='<div id="brw'+(r0||'')+'" style="overflow-x:auto"><div style="display:flex;gap:8px;min-width:'+(rn*140+110)+'px">';
+  for(var c=0;c<rn;c++){var r=r0+c;h+='<div style="flex:0 0 132px"><div class="mu" style="text-align:center;margin-bottom:4px"><b>'+nm[c]+'</b></div><div style="height:'+H+'px;display:flex;flex-direction:column;justify-content:space-around">';
+    for(var i=0;i<(n0>>c);i++){var p=brPart(b,r,i),k=r+'-'+i,ok=p[0]&&p[1],w=ok?b.res[k]:0,pt=w?/^(\d+):(\d+)$/.exec(b.sc[k]||''):null;
+      h+='<div style="border:1px solid var(--ln);border-radius:8px;background:var(--card);overflow:hidden'+(r0&&!brHas(b,r,i)?';visibility:hidden':'')+'">';
       for(var q=0;q<2;q++){var id=p[q],isw=w&&w==id,t;
-        if(!id)t='<span class="mu">'+(r==0?'부전승':'—')+'</span>';
+        if(!id)t='<span class="mu">'+(r==0||r0&&!brHas(b,r-1,2*i+q)?'부전승':'—')+'</span>';
         else{var pl=P(id);t=(sd.indexOf(id)>=0?'<span class="mu">['+(sd.indexOf(id)+1)+']</span> ':'')+(pl?esc(dn(pl.name))+(pl.guest?' <span class="mu">(게)</span>':''):'?')}
         var clk=(brCan()&&ok&&id)?' onclick="setWin('+b.id+','+r+','+i+','+id+')" style="cursor:pointer;':' style="',n=pt?pt[isw?1:2]:'';
         h+='<div style="display:flex;align-items:stretch;'+(q?'border-top:1px solid var(--ln)':'')+'"><div'+clk+'flex:1;min-width:0;padding:6px 8px;font-size:13px;'+(isw?'font-weight:700;color:var(--ac);background:rgba(47,125,79,.12)':(w&&id?'color:var(--mu)':''))+'">'+t+(isw?' ✓':'')+'</div>'+(brCan()&&ok?'<input id="sc'+k+'-'+q+'" value="'+n+'" inputmode="numeric" maxlength="1" aria-label="스코어" oninput="setSc('+b.id+','+r+','+i+')" style="flex:0 0 36px;width:36px;border:0;border-left:1px solid var(--ln);border-radius:0;padding:0;text-align:center;font-size:16px">':n?'<div class="mu" style="padding:6px 8px">'+n+'</div>':'')+'</div>'}
       if(b.sc[k]&&!pt)h+='<div class="mu" style="padding:2px 8px;border-top:1px solid var(--ln)">'+esc(b.sc[k])+'</div>';
       h+='</div>'}
     h+='</div></div>'}
-  var ch=brAdv(b,3,0);
-  h+='<div style="flex:0 0 100px"><div class="mu" style="text-align:center;margin-bottom:4px"><b>우승</b></div><div style="height:'+H+'px;display:flex;align-items:center;justify-content:center"><div style="text-align:center;font-weight:700;color:var(--ac)">'+(ch&&P(ch)?'🏆<br>'+esc(dn(P(ch).name)):'<span class="mu">—</span>')+'</div></div></div>';
+  var ch=brAdv(b,r0+rn-1,0);
+  h+='<div style="flex:0 0 100px"><div class="mu" style="text-align:center;margin-bottom:4px"><b>'+ttl+'</b></div><div style="height:'+H+'px;display:flex;align-items:center;justify-content:center"><div style="text-align:center;font-weight:700;color:var(--ac)">'+(ch&&P(ch)?'🏆<br>'+esc(dn(P(ch).name)):'<span class="mu">—</span>')+'</div></div></div>';
   return h+'</div></div>'}
 function joinedOf(id){var p=P(id);if(p&&p.joined)return p.joined;var f='';S.matches.forEach(function(m){if((m.w==id||m.l==id)&&(!f||m.date<f))f=m.date});return f}
 function setJ(id,v){var p=P(id);if(!p)return;if(v)p.joined=v;else delete p.joined;save();draw()}
