@@ -635,46 +635,61 @@ var actions = {
 };
 
 // 화면을 아래로 당기면 새로고침. 틀(site.html) 안에서 당긴 거리는 메시지로 받는다.
-var PULL = 70, pulling = false, pullFrom = null, pullDist = 0;
+var PULL = 80, pulling = false, pullFrom = null, pullDist = 0;
 // 입력하던 것이 있으면 다시 그리지 않는다
 function pullBlocked() {
   return pulling || account || !!(form || payForm || review || editDues || newP) ||
     Object.keys(statusDraft).length + Object.keys(roleDraft).length + Object.keys(playerDraft).length > 0;
 }
-// 화면이 손가락을 따라 내려오고, 놓으면 튕기며 돌아간다. position 을 쓰므로 고정 버튼은 그대로다.
+// 화면이 손가락을 따라 내려온다. 고정 버튼(.fab)은 두고 내용만 옮긴다 (app.css .pulled)
 function pullShift(y, smooth) {
   var main = $('main');
-  main.style.position = 'relative';
-  main.style.transition = smooth ? 'top .35s cubic-bezier(.3,1.25,.5,1)' : 'none';
-  main.style.top = y + 'px';
+  main.classList.add('pulled');
+  main.classList.toggle('settle', !!smooth);
+  main.style.setProperty('--pull', y + 'px');
   if (!CONFIG.moneyOnly) Site.shift(y, smooth);
 }
-function pullMove(dy, end) {
+// 당기는 동그라미: 내려온 빈자리 가운데에서, 당긴 만큼 진해지고 돌아간다
+function pullMark(y, turn, smooth) {
   var el = $('pull');
-  if (pullBlocked()) { if (!pulling) { el.hidden = true; pullShift(0, true); } return; }
+  el.hidden = false;
+  el.classList.toggle('settle', !!smooth);
+  el.style.top = document.querySelector('header').offsetHeight + 'px';
+  el.style.opacity = Math.min(1, y / 30);
+  el.style.transform = 'translate(-50%,' + (y / 2 - 16) + 'px) scale(' + (.6 + .4 * Math.min(1, y / 36)) + ')';
+  el.firstElementChild.style.transform = 'rotate(' + turn + 'deg)';
+}
+function pullRest() {
+  pullShift(0, true);
+  pullMark(0, 0, true);
+}
+// 당길수록 뻑뻑해지는 저항 (끝에서 뚝 멈추지 않는다)
+function rubber(d) { var x = Math.max(0, d) * .6; return 160 * x / (160 + x); }
+function pullMove(dy, end) {
+  if (pullBlocked()) { if (!pulling && pullDist) { pullDist = 0; pullRest(); } return; }
   if (!end) {
-    pullDist = dy;
-    var y = Math.round(Math.min(96, Math.max(0, dy) * .5));
+    pullDist = Math.max(0, dy - 6);
+    if (!pullDist && !$('main').classList.contains('pulled')) return;
+    var y = rubber(pullDist);
     pullShift(y, false);
-    el.hidden = y < 6;
-    el.textContent = dy < PULL ? '↓ 당겨서 새로고침' : '↑ 놓으면 새로고침';
-    el.style.top = (document.querySelector('header').offsetHeight + Math.max(4, (y - 34) / 2)) + 'px';
+    pullMark(y, pullDist * 3, false);
+    $('pull').classList.toggle('ready', pullDist >= PULL);
     return;
   }
-  var go = pullDist >= PULL;
+  var go = pullDist >= PULL, moved = pullDist > 0;
   pullDist = 0;
-  if (go) refreshAll(); else { el.hidden = true; pullShift(0, true); }
+  if (go) refreshAll(); else if (moved) pullRest();
 }
 function refreshAll() {
-  var el = $('pull');
-  pulling = true; el.hidden = false; el.textContent = '새로고침 중…';
-  el.style.top = (document.querySelector('header').offsetHeight + 7) + 'px';
-  pullShift(48, true);
+  pulling = true;
+  pullShift(52, true);
+  pullMark(52, 0, true);
+  $('pull').classList.add('spin');
   var jobs = [load(), new Promise(function (done) { setTimeout(done, 600); })];
   if (!CONFIG.moneyOnly) Site.reload();
   var u = CONFIG.login && Auth.user();
   if (u) jobs.push(Auth.resume().then(function () { loadWaiting(); if (tab === 'approve') loadMembers(); return connect(); }));
-  var finish = function () { pulling = false; el.hidden = true; pullShift(0, true); };
+  var finish = function () { pulling = false; $('pull').classList.remove('spin', 'ready'); pullRest(); };
   Promise.all(jobs).then(finish, finish);
 }
 addEventListener('touchstart', function (e) {

@@ -72,7 +72,14 @@ button:active{transform:scale(.95)}
 #site{position:fixed;left:0;width:100%;height:60vh;border:0}
 #site[hidden],.tools[hidden]{display:none}
 html,body{overscroll-behavior-y:contain}
-#pull{position:fixed;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;white-space:nowrap;font-size:13px;font-weight:600;color:#fff;background:rgba(13,31,20,.96);border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:8px 14px}
+#pull{position:fixed;left:50%;z-index:1;pointer-events:none;width:32px;height:32px;border-radius:99px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.55);background:rgba(13,31,20,.96);border:1px solid rgba(255,255,255,.14)}
+#pull svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#pull.ready,#pull.spin{color:#fff}
+#pull.spin svg{animation:pullspin .8s linear infinite}
+#pull.settle{transition:transform .4s cubic-bezier(.22,1,.36,1),opacity .3s}
+@keyframes pullspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+main.pulled>:not(.fab){transform:translate3d(0,var(--pull),0)}
+main.pulled.settle>:not(.fab){transition:transform .4s cubic-bezier(.22,1,.36,1)}
 #pull[hidden]{display:none}
 th.sort{cursor:pointer;white-space:nowrap}
 th.sort.on{color:var(--accent)}
