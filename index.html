@@ -346,7 +346,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
       h+='<div class="card"><b>새 대진표 (16강 토너먼트 · 시드 4명)</b><div class="mu" style="margin:2px 0 4px">임원·관리자가 만들 수 있고, 승자 입력과 삭제는 관리자만 할 수 있습니다.</div><div class="row"><div><label>대회 이름</label><input id="tn_n" placeholder="예: 12월 정기 대회"></div><div><label>날짜</label><input type="date" id="tn_d" value="'+dt+'"></div></div><div class="row"><div><label>게임 수</label><select id="tn_f"><option value="6">6게임</option><option value="4">4게임</option></select></div><div></div></div><label>참가자 (8~16명, 시드는 랭킹 상위 4명: 1번 시드 1번 자리, 2번 시드 16번 자리, 4번 시드 8번 자리, 3번 시드 9번 자리) <span id="trc">0명 선택</span></label><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;max-height:260px;overflow-y:auto;padding:6px;border:1px solid var(--ln);border-radius:8px">'+chk+'</div><div style="margin-top:8px"><button class="btn sm" onclick="selPlayers(16)">상위 16명 선택</button> <button class="btn sm" onclick="selPlayers(0)">전체 해제</button></div><button class="btn" onclick="mkBr()">대진표 만들기</button><div class="msg '+(trErr?'e':'')+'">'+trMsg+'</div></div>'}
     if(!brsL.length)h+='<div class="card"><span class="mu">만든 대진표가 없습니다.</span></div>';
     else{h+='<div class="card"><label>대진표 선택</label><select onchange="trId=+this.value;draw()">'+brsL.map(function(b){return '<option value="'+b.id+'"'+(b.id==cur.id?' selected':'')+'>'+esc(b.name)+' · '+b.date+'</option>'}).join('')+'</select></div>'+
-      '<div class="card"><div style="margin-bottom:8px"><b>'+esc(cur.name)+'</b> <span class="mu">'+cur.date+' · '+cur.fmt+'게임 · 시드 '+cur.seeds.map(function(id,i){return (i+1)+' '+(P(id)?esc(dn(P(id).name)):'?')}).join(' · ')+'</span></div>'+brHtml(cur)+(canW?'<p class="mu">이름 옆에 두 사람의 스코어를 넣으면 이긴 사람이 다음 칸으로 올라가고 경기 기록에 자동으로 들어갑니다. 스코어를 모두 지우면 취소됩니다. 스코어 없이 이름만 눌러도 됩니다.</p><button class="btn sm d" onclick="delBr('+cur.id+')">'+(brDel==cur.id?'한 번 더 누르면 삭제됩니다':'대진표 삭제')+'</button>':'')+'</div>'}
+      '<div class="card"><div style="margin-bottom:8px"><b>'+esc(cur.name)+'</b> <span class="mu">'+cur.date+' · '+cur.fmt+'게임 · 시드 '+cur.seeds.map(function(id,i){return (i+1)+' '+(P(id)?esc(dn(P(id).name)):'?')}).join(' · ')+'</span></div>'+brHtml(cur)+(brCan()?'<p class="mu">이름 옆에 두 사람의 스코어를 넣으면 이긴 사람이 다음 칸으로 올라가고 경기 기록에 자동으로 들어갑니다. 스코어를 모두 지우면 취소됩니다. 스코어 없이 이름만 눌러도 됩니다.</p><button class="btn sm d" onclick="delBr('+cur.id+')">'+(brDel==cur.id?'한 번 더 누르면 삭제됩니다':'대진표 삭제')+'</button>':'')+'</div>'}
   }
   if(tab=='per'){
     var pp=perP&&P(perP)?+perP:0;
@@ -388,7 +388,7 @@ function draw(){
   var RO=['intro','sihap','award','rank','rule','acct','log','h2h','per','trn'];if(WANT&&(canW||RO.indexOf(WANT)>=0)){tab=WANT;WANT=''}if(!canW&&RO.indexOf(tab)<0)tab='intro';
   document.getElementById('nav').innerHTML=TABS.filter(function(t){return t[0]=='acct'?!!CUR:canW||(t[0]=='join'&&canMake())||RO.indexOf(t[0])>=0}).map(function(t){return '<button class="'+(t[0]==tab?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
   var d=document.getElementById('f_d');if(d)dt=d.value;
-  document.getElementById('main').innerHTML=view();var gs=document.getElementById('gscr');if(gs)gs.scrollLeft=gs.scrollWidth
+  var brO=document.getElementById('brw'),brX=brO?brO.scrollLeft:0;document.getElementById('main').innerHTML=view();if(brX&&(brO=document.getElementById('brw')))brO.scrollLeft=brX;var gs=document.getElementById('gscr');if(gs)gs.scrollLeft=gs.scrollWidth
 }
 function go(t){WANT='';if(t=='join'){location.href='club/?account=1';return}if(t=='acct'){location.href='club/';return}tab=t;msg='';mtype='';irMsg='';rlMsg='';draw()}
 function say(m,e){msg=m;mtype=e?'e':''}
@@ -612,10 +612,11 @@ function brSync(b){for(var r=0;r<4;r++)for(var i=0;i<(8>>r);i++){
       if(m){var ow=m.w,ol=m.l,ogw=m.gw,ogl=m.gl;m.w=w;m.l=l;m.date=b.date;m.fmt=b.fmt;m.score=b.sc[k]||'';m.gw=((w==ow?ogw:w==ol?ogl:0)||(P(w)&&P(w).guest))?1:0;m.gl=((l==ol?ogl:l==ow?ogw:0)||(P(l)&&P(l).guest))?1:0}
       else{m=stampM({id:S.nid++,date:b.date,w:w,l:l,fmt:b.fmt,score:b.sc[k]||'',br:b.id,bk:k,lg:P(l).grade});S.matches.push(m);b.mids[k]=m.id}
     }else if(mid){S.matches=S.matches.filter(function(x){return x.id!=mid});delete b.mids[k]}}}
-function brDone(b){brSync(b);brSave(b);var o=document.getElementById('brw'),x=o?o.scrollLeft:0;draw();o=document.getElementById('brw');if(o)o.scrollLeft=x}
-function setWin(bid,r,i,pid){var b=brList().find(function(x){return x.id==bid});if(!b||!canW)return;var k=r+'-'+i;delete b.sc[k];if(b.res[k]==pid)delete b.res[k];else b.res[k]=pid;brDone(b)}
+function brCan(){return canW||!!window.CAN_EDIT}   // CAN_EDIT: 앱의 관리자
+function brDone(b){brSync(b);brSave(b);draw()}
+function setWin(bid,r,i,pid){var b=brList().find(function(x){return x.id==bid});if(!b||!brCan())return;var k=r+'-'+i;delete b.sc[k];if(b.res[k]==pid)delete b.res[k];else b.res[k]=pid;brDone(b)}
 // 두 사람 점수가 다 들어오면 높은 쪽이 다음 칸으로 올라간다. 저장은 '이긴 점수:진 점수'
-function setSc(bid,r,i){var b=brList().find(function(x){return x.id==bid});if(!b||!canW)return;
+function setSc(bid,r,i){var b=brList().find(function(x){return x.id==bid});if(!b||!brCan())return;
   var k=r+'-'+i,p=brPart(b,r,i),e=[0,1].map(function(q){return document.getElementById('sc'+k+'-'+q)}),v=e.map(function(x){return x.value=x.value.replace(/\D/g,'')});
   if(!v[0]!=!v[1]){var y=e[v[0]?1:0];if(document.activeElement!=y&&!b.res[k])y.focus();return}
   if(!v[0]){if(!b.res[k])return;delete b.res[k]}
@@ -645,8 +646,8 @@ function brHtml(b){var nm=['16강','8강','4강','결승'],H=8*84,sd=b.seeds,h='
       for(var q=0;q<2;q++){var id=p[q],isw=w&&w==id,t;
         if(!id)t='<span class="mu">'+(r==0?'부전승':'—')+'</span>';
         else{var pl=P(id);t=(sd.indexOf(id)>=0?'<span class="mu">['+(sd.indexOf(id)+1)+']</span> ':'')+(pl?esc(dn(pl.name))+(pl.guest?' <span class="mu">(게)</span>':''):'?')}
-        var clk=(canW&&ok&&id)?' onclick="setWin('+b.id+','+r+','+i+','+id+')" style="cursor:pointer;':' style="',n=pt?pt[isw?1:2]:'';
-        h+='<div style="display:flex;align-items:stretch;'+(q?'border-top:1px solid var(--ln)':'')+'"><div'+clk+'flex:1;min-width:0;padding:6px 8px;font-size:13px;'+(isw?'font-weight:700;color:var(--ac);background:rgba(47,125,79,.12)':(w&&id?'color:var(--mu)':''))+'">'+t+(isw?' ✓':'')+'</div>'+(canW&&ok?'<input id="sc'+k+'-'+q+'" value="'+n+'" inputmode="numeric" maxlength="1" aria-label="스코어" oninput="setSc('+b.id+','+r+','+i+')" style="flex:0 0 36px;width:36px;border:0;border-left:1px solid var(--ln);border-radius:0;padding:0;text-align:center;font-size:16px">':n?'<div class="mu" style="padding:6px 8px">'+n+'</div>':'')+'</div>'}
+        var clk=(brCan()&&ok&&id)?' onclick="setWin('+b.id+','+r+','+i+','+id+')" style="cursor:pointer;':' style="',n=pt?pt[isw?1:2]:'';
+        h+='<div style="display:flex;align-items:stretch;'+(q?'border-top:1px solid var(--ln)':'')+'"><div'+clk+'flex:1;min-width:0;padding:6px 8px;font-size:13px;'+(isw?'font-weight:700;color:var(--ac);background:rgba(47,125,79,.12)':(w&&id?'color:var(--mu)':''))+'">'+t+(isw?' ✓':'')+'</div>'+(brCan()&&ok?'<input id="sc'+k+'-'+q+'" value="'+n+'" inputmode="numeric" maxlength="1" aria-label="스코어" oninput="setSc('+b.id+','+r+','+i+')" style="flex:0 0 36px;width:36px;border:0;border-left:1px solid var(--ln);border-radius:0;padding:0;text-align:center;font-size:16px">':n?'<div class="mu" style="padding:6px 8px">'+n+'</div>':'')+'</div>'}
       if(b.sc[k]&&!pt)h+='<div class="mu" style="padding:2px 8px;border-top:1px solid var(--ln)">'+esc(b.sc[k])+'</div>';
       h+='</div>'}
     h+='</div></div>'}
