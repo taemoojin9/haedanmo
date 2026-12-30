@@ -21,6 +21,9 @@ function isStaff(u) { return u.role === 'manager' || u.role === 'treasurer'; }
 function keepsBooks(u) { return u.role === 'admin' || u.role === 'treasurer'; }
 // 가입 승인: 관리자는 모든 권한을 정하고, 임원은 신청을 '회원'으로 승인만 한다
 function canApprove() { var u = Auth.user(); return !!u && (u.role === 'admin' || isStaff(u)); }
+function canCourt() { var u = Auth.user(); return !!window.Courts && (!window.ANDROID || !!ANDROID.courtTest || (!!u && !!u.role && u.role !== 'pending')); }
+// 일반 회원은 빈 코트 조회만 한다. 예약은 임원·총무·관리자 (courtTest는 가상폰 점검용)
+function canBook() { return !window.ANDROID || ANDROID.courtTest === 'book' || canApprove(); }
 function groupOf(page) { return TABS.filter(function (t) { return t[1].indexOf(page) >= 0; })[0]; }
 var CATS = { in: ['찬조', '입회비', '게스트비', '기타'], out: ['회식', '월례대회 상금', '코트·공', '비품', '기타'] };
 
@@ -29,7 +32,7 @@ if (CONFIG.moneyOnly) TABS = [
   ['회비', ['dues'], '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>'],
   ['장부', ['book'], TABS[4][2]]
 ];
-// 송정 코트는 안드로이드 임원용에만 있다. '대회'와 '회원' 사이에 둔다
+// 송정 코트: '대회'와 '회원' 사이. 안드로이드는 승인된 회원으로 로그인했을 때 보이고, 일반 회원은 조회만 한다(아이폰은 임원용 앱에만 있다)
 else if (window.Courts) TABS.splice(3, 0, ['코트', ['court'], '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5v14M3 9h18M3 15h18"/>']);
 
 var ready = false, tab = TABS[0][1][0], asOf = '', filter = '재적', query = '';
@@ -484,6 +487,7 @@ function drawMain() {
   $('main').innerHTML = account ? accountView() : { approve: function () { return canApprove() ? membersView() : '<div class="empty">관리자와 임원만 볼 수 있습니다.</div>'; }, rank: rankView, member: memberView, dues: duesView, book: bookView, court: function () { return ''; } }[tab]();
 }
 function draw() {
+  if (tab === 'court' && !canCourt()) tab = TABS[0][1][0];   // 로그아웃하거나 권한이 바뀌었을 때
   // '가입 승인'은 관리자·임원에게만 보인다
   var pages = groupOf(tab)[1].filter(function (p) { return p !== 'approve' || canApprove(); });
   $('title').textContent = titleOf(tab);
@@ -494,11 +498,12 @@ function draw() {
   drawMe();
   drawMain();
   movePill();
-  if (window.Courts) Courts.show(tab === 'court' && !account);
+  if (window.Courts) Courts.show(tab === 'court' && !account, canBook());
   if (!CONFIG.moneyOnly) Site.show(!account && SITE_PAGES[tab] ? tab : '');   // 제목줄 높이가 정해진 뒤 자리 맞춤
 }
 function movePill() {
   var buttons = $('nav').querySelectorAll('button');
+  buttons.forEach(function (b) { b.hidden = b.dataset.g === '코트' && !canCourt(); });   // 자리를 재기 전에
   buttons.forEach(function (b) {
     var on = groupOf(tab)[0] === b.dataset.g;
     b.className = on ? 'on' : '';

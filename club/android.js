@@ -8,8 +8,7 @@ if (window.AndroidBridge) (function () {
   };
   function call(run) { return new Promise(function (ok, fail) { var id = ++n; waiting[id] = [ok, fail]; run(id); }); }
   window.APP_VERSION = AndroidBridge.version();
-  window.ANDROID = { google: function () { return call(function (id) { AndroidBridge.google(id); }); } };
+  window.ANDROID = { courtTest: AndroidBridge.courtTest(), google: function () { return call(function (id) { AndroidBridge.google(id); }); } };
   window.webkit = { messageHandlers: { courts: { postMessage: function (json) { return call(function (id) { AndroidBridge.courts(id, json); }); } }, ocr: { postMessage: function (b64) { return call(function (id) { AndroidBridge.ocr(id, b64); }); } } } };
-  // 송정 코트 화면은 임원용 설치 파일에만 들어 있다
-  if (AndroidBridge.officer()) document.write('<script src="courts.js"><\/script>');
+  document.write('<script src="courts.js"><\/script>');
 })();

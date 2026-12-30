@@ -62,6 +62,29 @@ var Site = (function () {
       brackets.push(doc);
     } catch (e) { send({ type: 'failed', id: b.id, text: '대진표를 저장하지 못했습니다. 연결을 확인해 주세요.' }); }
   }
+  // 다시 추첨: 자리만 바꾼다. 경기 결과가 있으면 서버 규칙이 막는다
+  function move(m) {
+    var b = clean(m.bracket);
+    if (!canMake() || !b) return;
+    saving++;
+    document.getElementById('status').textContent = '저장 중…';
+    work = work.then(async function () {
+      var bad = false;
+      try {
+        if (!times[b.id]) throw new Error();
+        var r = await Auth.api('brackets/' + b.id + '?updateMask.fieldPaths=slots&currentDocument.updateTime=' + encodeURIComponent(times[b.id]), 'PATCH', { fields: { slots: write(b.slots) } });
+        if (!r.ok) throw new Error();
+        times[b.id] = (await r.json()).updateTime;
+        brackets = brackets.map(function (x) { return x.id === b.id ? Object.assign({}, x, { slots: b.slots }) : x; });
+      } catch (e) { bad = stale = true; }
+      saving--;
+      if (!saving) document.getElementById('status').textContent = '';
+      if (bad) send({ type: 'moveFailed', id: b.id, text: '저장하지 못했습니다. 다시 해 주세요.' });
+      if (saving) return;
+      version++; sync();
+      if (stale) { stale = false; loadBrackets(); }
+    });
+  }
   // 스코어 입력. 차례로 저장하고, 저장하는 사이에 또 넣으면 마지막 것만 저장한다
   var edits = {}, work = Promise.resolve(), saving = 0, stale = false;
   function score(m) {
@@ -142,7 +165,8 @@ var Site = (function () {
     if (!frame || e.source !== frame.contentWindow) return;
     var m = e.data;
     if (m.type === 'ready') { loaded = true; sent = ''; sync(); }
-    if (m.type === 'bracket') add(m.bracket);
+    if (m.type === 'bracket') work = work.then(function () { return add(m.bracket); });
+    if (m.type === 'redraw') move(m);
     if (m.type === 'score') score(m);
     if (m.type === 'dropBracket') drop(m.id);
   });

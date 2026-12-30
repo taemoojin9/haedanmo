@@ -48,6 +48,7 @@ input,select,textarea{font-size:16px;font-family:inherit;color:var(--fg);backgro
 .empty{padding:40px 0;text-align:center;color:var(--mu)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--bg);padding:4px 8px calc(20px + env(safe-area-inset-bottom));justify-content:center}
 nav button{flex:1;max-width:156px;position:relative;z-index:1;border:0;background:none;color:var(--mu);font:600 11px inherit;padding:7px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button[hidden]{display:none}
 nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
 nav button.on{color:var(--accent)}
 nav button.on svg{transform:scale(1.1);stroke-width:2.4}
