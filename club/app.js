@@ -491,6 +491,7 @@ addEventListener('visibilitychange', function () {
     if (!u || u.role === 'pending') Store.disconnect();
     if (!canEdit()) { form = null; payForm = null; review = null; editDues = false; }
     loadWaiting(); draw(); connect();
+    if (tab === 'member' && !account) loadMembers();   // 가입·명단 연결이 바뀌었을 수 있다
   }, function () { loadWaiting(); });
 });
 
@@ -717,7 +718,7 @@ function refreshAll() {
   var jobs = [load(), new Promise(function (done) { setTimeout(done, 600); })];
   if (!CONFIG.moneyOnly) Site.reload();
   var u = CONFIG.login && Auth.user();
-  if (u) jobs.push(Auth.resume().then(function () { loadWaiting(); if (tab === 'approve') loadMembers(); return connect(); }));
+  if (u) jobs.push(Auth.resume().then(function () { loadWaiting(); if (tab === 'approve' || tab === 'member') loadMembers(); return connect(); }));
   var finish = function () { pulling = false; $('pull').classList.remove('spin', 'ready'); pullRest(); };
   Promise.all(jobs).then(finish, finish);
 }
