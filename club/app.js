@@ -437,10 +437,19 @@ var leaving = false, removing = false;   // 회원 탈퇴를 한 번 더 확인�
 var roleDraft = {}, roleNote = '';   // 아직 저장하지 않은 권한 선택
 var playerDraft = {}, dropId = null;  // 명단 연결 선택, 가입 삭제를 한 번 더 확인하는 사람
 var statusDraft = {}, newP = null, rosterNote = '', busy = false;  // 회원 상태 관리
+// 가입자 순서: 승인 대기(먼저 신청한 순) → 총무 → 임원 → 회원 → 탈회(가나다순). 명단과 이어진 사람은 명단 이름으로 센다
+var ROLE_ORDER = ['pending', 'treasurer', 'manager', 'member', 'left'];
+function byAccount(a, b) {
+  function name(m) { var p = ready && playerOf(m); return p ? dn(p.name) : String(m.name || '').trim(); }
+  var r = ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role);
+  if (r) return r;
+  var wait = a.role === 'pending' ? String(a.joinedAt || '').localeCompare(String(b.joinedAt || '')) : 0;
+  return wait || name(a).localeCompare(name(b), 'ko');
+}
 function membersView() {
   if (!members) return '<div class="empty sub">가입자를 불러오는 중…</div>';
   var me = Auth.user().uid;
-  var list = members.filter(function (m) { return m.uid !== me && m.role !== 'admin'; }).sort(function (a, b) { return (a.role === 'pending' ? 0 : 1) - (b.role === 'pending' ? 0 : 1); });
+  var list = members.filter(function (m) { return m.uid !== me && m.role !== 'admin'; }).sort(byAccount);
   var choices = isAdmin() ? ['pending', 'member', 'manager', 'treasurer'] : ['pending', 'member'];
   if (!list.length) return '<div class="empty sub">' + (isAdmin() ? '아직 가입한 사람이 없습니다.' : '새 가입 신청이 없습니다.') + '</div>' + (roleNote ? '<div class="sub note">' + esc(roleNote) + '</div>' : '');
   var admin = isAdmin() && ready;
@@ -467,7 +476,7 @@ function loadMembers() {
   loadWaiting();
   var u = Auth.user();
   if (!canApprove()) return;
-  var read = u.role === 'admin' ? Auth.members() : Auth.pending().then(function (list) { return list.map(function (m) { return { uid: m.uid, name: m.name, role: 'pending' }; }); });
+  var read = u.role === 'admin' ? Auth.members() : Auth.pending().then(function (list) { return list.map(function (m) { return { uid: m.uid, name: m.name, role: 'pending', joinedAt: m.joinedAt }; }); });
   read.then(function (list) { members = list; draw(); }, function () { members = []; draw(); });
 }
 function titleOf(p) { return p === 'approve' && isAdmin() ? '가입자 관리' : TITLES[p]; }

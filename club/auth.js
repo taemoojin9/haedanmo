@@ -189,7 +189,7 @@ var Auth = (function () {
       if (!r.ok) throw new Error('가입 신청을 읽지 못했습니다.');
       return (await r.json()).filter(function (x) { return x.document; }).map(function (x) {
         var f = x.document.fields || {};
-        return { uid: x.document.name.split('/').pop(), name: f.name && f.name.stringValue || '' };
+        return { uid: x.document.name.split('/').pop(), name: f.name && f.name.stringValue || '', joinedAt: x.document.createTime || '' };
       }).filter(function (m) { return !user || m.uid !== user.uid; });
     },
     members: async function () {
