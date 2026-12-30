@@ -394,7 +394,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
 }
 function draw(){
   var RO=['intro','sihap','award','rank','rule','acct','log','h2h','per','trn'];if(WANT&&(canW||RO.indexOf(WANT)>=0)){tab=WANT;WANT=''}if(!canW&&RO.indexOf(tab)<0)tab='intro';
-  document.getElementById('nav').innerHTML=TABS.filter(function(t){return t[0]=='acct'?!!CUR:canW||(t[0]=='join'&&canMake())||RO.indexOf(t[0])>=0}).map(function(t){return '<button class="'+(t[0]==tab?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
+  document.getElementById('nav').innerHTML=TABS.filter(function(t){return t[0]=='acct'?!!CUR&&!isLeft():canW||(t[0]=='join'&&canMake())||RO.indexOf(t[0])>=0}).map(function(t){return '<button class="'+(t[0]==tab?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
   var d=document.getElementById('f_d');if(d)dt=d.value;keepSel();var tpY=(document.getElementById('tpl')||{}).scrollTop;
   var brX=['brw','brw5'].map(function(k){var e=document.getElementById(k);return e?e.scrollLeft:0});document.getElementById('main').innerHTML=view();['brw','brw5'].forEach(function(k,i){var e=document.getElementById(k);if(e&&brX[i])e.scrollLeft=brX[i]});var tpE=document.getElementById('tpl');if(tpE&&tpY)tpE.scrollTop=tpY;var gs=document.getElementById('gscr');if(gs)gs.scrollLeft=gs.scrollWidth
 }
@@ -751,10 +751,13 @@ function banner(on){var e=document.getElementById('bn');if(!e)return;
 function upl(){if(!canW||!REF)return;var j=JSON.stringify(S);lastJ=j;mode='sync';banner(0);stat('저장 중…');REF.set({json:j,at:Date.now()}).then(function(){stat('☁ 동기화됨')},function(e){stat('저장 실패: '+(e&&e.code||''))})}
 function pushR(j){if(mode!='sync')return;if(!canW){stat('조회 전용 · 저장되지 않음');return}lastJ=j;clearTimeout(tm);tm=setTimeout(function(){stat('저장 중…');REF.set({json:j,at:Date.now()}).then(function(){stat('☁ 동기화됨')},function(e){stat('저장 실패: '+(e&&e.code||''))})},500)}
 // 로그인: 아이디(이메일/비밀번호) 또는 Google. 회계 화면(club/)이 이 로그인을 그대로 쓴다.
-var ROLE_NAME={pending:'승인 대기',member:'회원',manager:'임원',treasurer:'총무',admin:'관리자'},ME=null,lgUp=false,WAIT=0;
+var ROLE_NAME={pending:'승인 대기',member:'회원',manager:'임원',treasurer:'총무',admin:'관리자',left:'탈회'},ME=null,lgUp=false,WAIT=0;
 function authUI(){var e=document.getElementById('au');if(!e)return;
   var who=canW?((ME&&ME.name?ME.name+' ':'')+'관리자'):ME?((ME.name?ME.name+' ':'')+(ROLE_NAME[ME.role]||'')):'';
   e.innerHTML=CUR?'<span class="mu">'+esc(who)+'</span> '+(WAIT&&canMake()?'<a href="club/?account=1" style="display:inline-block;background:var(--rd);color:#fff;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700;text-decoration:none;margin-right:6px">가입 신청 '+WAIT+'</a>':'')+'<button class="btn sm" onclick="doOut()">로그아웃</button>':'<button class="btn sm" onclick="lgForm(false)">로그인</button>'}
+// 탈회한 사람에게는 회계 탭을 숨긴다. 실제 자료는 서버 규칙이 막는다
+function isLeft(){if(canW||!ME||ME.role=='pending'||ME.role=='admin')return false;if(ME.role=='left')return true;
+  var a=S.players.filter(function(p){return !p.guest&&(ME.playerId?p.id==ME.playerId:dn(p.name)==String(ME.name).trim())});return a.length>0&&a.every(function(p){return p.status=='탈회'})}
 function canMake(){return canW||!!(ME&&(ME.role=='manager'||ME.role=='treasurer'||ME.role=='admin'))}
 function loadWait(){WAIT=0;if(!canMake()){authUI();return}var me=CUR.uid;
   firebase.firestore().collection('users').where('role','==','pending').get().then(function(q){if(!CUR||CUR.uid!=me)return;WAIT=q.docs.filter(function(d){return d.id!=me}).length;authUI()}).catch(function(){})}
