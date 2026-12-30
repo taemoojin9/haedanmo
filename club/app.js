@@ -21,7 +21,16 @@ function isStaff(u) { return u.role === 'manager' || u.role === 'treasurer'; }
 function keepsBooks(u) { return u.role === 'admin' || u.role === 'treasurer'; }
 // 가입 승인: 관리자는 모든 권한을 정하고, 임원은 신청을 '회원'으로 승인만 한다
 function canApprove() { var u = Auth.user(); return !!u && (u.role === 'admin' || isStaff(u)); }
-function canCourt() { var u = Auth.user(); return !!window.Courts && (!window.ANDROID || !!ANDROID.courtTest || (!!u && !!u.role && u.role !== 'pending')); }
+// 탈회한 사람: 로그인과 다른 화면은 그대로 두고 회비·장부·코트만 숨긴다.
+// 서버에서는 자동 프로그램(tools/mail_notice)이 권한을 'left'로 바꿔 회비·장부 읽기를 막는다. 명단을 바꾼 직후에는 명단으로 안다
+function isLeft() {
+  var u = Auth.user();
+  if (!u || u.role === 'pending' || u.role === 'admin') return false;
+  if (u.role === 'left') return true;
+  var same = ready ? S.players.filter(function (p) { return !p.guest && (u.playerId ? p.id === u.playerId : dn(p.name) === String(u.name).trim()); }) : [];
+  return same.length > 0 && same.every(function (p) { return p.status === '탈회'; });
+}
+function canCourt() { var u = Auth.user(); return !!window.Courts && !isLeft() && (!window.ANDROID || !!ANDROID.courtTest || (!!u && !!u.role && u.role !== 'pending')); }
 // 일반 회원은 빈 코트 조회만 한다. 예약은 임원·총무·관리자 (courtTest는 가상폰 점검용)
 function canBook() { return !window.ANDROID || ANDROID.courtTest === 'book' || canApprove(); }
 function groupOf(page) { return TABS.filter(function (t) { return t[1].indexOf(page) >= 0; })[0]; }
@@ -215,18 +224,19 @@ function memberView() {
 function isDemo(u) { return !!u && u.uid === CONFIG.demoUid; }
 var DEMO_NOTE = '<div class="sub note">심사용 예시 자료입니다. 이름과 금액은 모두 가상입니다. (Sample data only)</div>';
 // 회비·장부: 로그인을 켠 뒤에는 승인된 회원이 보고, 임원·관리자가 고친다
-function canView() { var u = Auth.user(); return !CONFIG.login || !!u && u.role !== 'pending' && Store.ready(); }
-function canEdit() { var u = Auth.user(); return !CONFIG.login || !!u && keepsBooks(u) && Store.ready(); }
+function canView() { var u = Auth.user(); return !CONFIG.login || !!u && u.role !== 'pending' && !isLeft() && Store.ready(); }
+function canEdit() { var u = Auth.user(); return !CONFIG.login || !!u && keepsBooks(u) && !isLeft() && Store.ready(); }
 function lockedView() {
   var u = Auth.user();
   if (checking) return '<div class="empty">로그인 확인 중…</div>';
   return '<div class="empty">' + (!u ? '로그인하면 볼 수 있습니다.<button class="primary" data-act="account">로그인</button>'
+    : isLeft() ? '볼 수 없는 화면입니다.'
     : u.role === 'pending' ? '관리자 승인을 기다리는 중입니다.<button class="primary" data-act="connect">다시 확인</button>'
     : esc(syncNote || '자료를 불러오는 중…') + '<button class="primary" data-act="connect">다시 불러오기</button>') + '</div>';
 }
 async function connect() {
   var u = Auth.user();
-  if (!u || u.role === 'pending') return;
+  if (!u || u.role === 'pending' || isLeft()) return;
   try {
     if (isDemo(u)) Store.connectDemo(); else await Store.connect(keepsBooks(u));
     syncNote = '';
@@ -396,7 +406,7 @@ function tools() {
 }
 
 // ---------- 로그인 ----------
-var ROLE = { pending: '승인 대기', member: '회원', manager: '임원', treasurer: '총무', admin: '관리자' };
+var ROLE = { pending: '승인 대기', member: '회원', manager: '임원', treasurer: '총무', admin: '관리자', left: '탈회' };
 function accountView() {
   var u = Auth.user();
   var err = '<div class="sub warn" id="err"></div>';
@@ -436,7 +446,7 @@ function membersView() {
   var admin = isAdmin() && ready;
   return '<div class="sec"><span>' + (admin ? '가입자' : '가입자 권한') + '</span><span>' + list.length + '명</span></div>' + list.map(function (m) {
     var pick = roleDraft[m.uid] || m.role;
-    var role = '<select class="role' + (pick !== m.role ? ' changed' : '') + '" data-uid="' + esc(m.uid) + '" aria-label="권한">' + choices.map(function (r) {
+    var role = '<select class="role' + (pick !== m.role ? ' changed' : '') + '" data-uid="' + esc(m.uid) + '" aria-label="권한">' + (m.role === 'left' ? ['left'] : []).concat(choices).map(function (r) {
       return '<option value="' + r + '"' + (r === pick ? ' selected' : '') + '>' + ROLE[r] + '</option>';
     }).join('') + '</select>';
     var name = esc(m.name || '이름 없음') + offTag(m.uid in playerDraft ? { name: m.name, playerId: playerDraft[m.uid] } : m);
@@ -492,6 +502,8 @@ function drawMain() {
   $('main').innerHTML = account ? accountView() : { approve: function () { return canApprove() ? membersView() : '<div class="empty">관리자와 임원만 볼 수 있습니다.</div>'; }, rank: rankView, member: memberView, dues: duesView, book: bookView, court: function () { return ''; } }[tab]();
 }
 function draw() {
+  if (isLeft() && Store.ready()) Store.disconnect();
+  if (isLeft() && !CONFIG.moneyOnly && (tab === 'dues' || tab === 'book')) tab = TABS[0][1][0];
   if (tab === 'court' && !canCourt()) tab = TABS[0][1][0];   // 로그아웃하거나 권한이 바뀌었을 때
   // '가입 승인'은 관리자·임원에게만 보인다
   var pages = groupOf(tab)[1].filter(function (p) { return p !== 'approve' || canApprove(); });
@@ -508,7 +520,7 @@ function draw() {
 }
 function movePill() {
   var buttons = $('nav').querySelectorAll('button');
-  buttons.forEach(function (b) { b.hidden = b.dataset.g === '코트' && !canCourt(); });   // 자리를 재기 전에
+  buttons.forEach(function (b) { b.hidden = b.dataset.g === '코트' ? !canCourt() : b.dataset.g === '회계' && isLeft(); });   // 자리를 재기 전에
   buttons.forEach(function (b) {
     var on = groupOf(tab)[0] === b.dataset.g;
     b.className = on ? 'on' : '';

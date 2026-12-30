@@ -50,7 +50,7 @@ var Auth = (function () {
     }
     if (!r.ok) throw new Error('회원 정보를 읽지 못했습니다.');
     var f = (await r.json()).fields || {};
-    user = { uid: uid, name: f.name && f.name.stringValue || '', role: f.role && f.role.stringValue || 'pending' };
+    user = { uid: uid, name: f.name && f.name.stringValue || '', role: f.role && f.role.stringValue || 'pending', playerId: f.playerId ? +f.playerId.integerValue : null };
     if (c.email === ADMIN && c.email_verified) user.role = 'admin';
     localStorage.setItem(KEY, JSON.stringify({ refresh: refreshToken, user: user }));
     // 관리자가 아이디를 알아볼 수 있게 남긴다 (관리자만 읽는 곳). 실패해도 로그인은 된다
