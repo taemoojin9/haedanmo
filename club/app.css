@@ -103,3 +103,4 @@ header #me .badge{font-size:12px}
 .x.danger{color:#c62828}
 .row select.status{min-width:104px;min-height:40px;padding-top:6px;padding-bottom:6px;margin:5px 0}
 .fab .primary:disabled{opacity:1;background:#9aa39d}
+.offtag{color:var(--fg);border-color:var(--fg);margin-left:4px;white-space:nowrap}

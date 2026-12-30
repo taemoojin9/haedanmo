@@ -181,6 +181,11 @@ function rankView() {
 function playerOf(m) {
   return S.players.filter(function (p) { return !p.guest && (m.playerId ? p.id === m.playerId : dn(p.name) === String(m.name).trim()); })[0];
 }
+// 휴회·탈회 중인 사람이 가입을 신청하면 승인하는 사람이 알아보게 이름 옆에 표시한다
+function offTag(m) {
+  var p = ready && playerOf(m);
+  return p && isOff(p) ? ' <span class="g offtag">' + (p.status === '휴회' ? '휴회 중' : '탈회') + '</span>' : '';
+}
 function memberView() {
   if (!ready) return '<div class="empty">명단을 불러오지 못했습니다.</div>';
   var u = Auth.user(), admin = !!u && u.role === 'admin' && !!members;
@@ -434,7 +439,7 @@ function membersView() {
     var role = '<select class="role' + (pick !== m.role ? ' changed' : '') + '" data-uid="' + esc(m.uid) + '" aria-label="권한">' + choices.map(function (r) {
       return '<option value="' + r + '"' + (r === pick ? ' selected' : '') + '>' + ROLE[r] + '</option>';
     }).join('') + '</select>';
-    var name = esc(m.name || '이름 없음');
+    var name = esc(m.name || '이름 없음') + offTag(m.uid in playerDraft ? { name: m.name, playerId: playerDraft[m.uid] } : m);
     if (!admin) return '<div class="row"><span class="grow">' + name + '<div class="sub">현재 ' + ROLE[m.role] + '</div></span>' + role + '</div>';
     var found = playerOf(m), chosen = m.uid in playerDraft ? playerDraft[m.uid] : m.playerId || 0;
     var link = '<select class="role who' + (m.uid in playerDraft ? ' changed' : '') + '" data-uid="' + esc(m.uid) + '" aria-label="명단의 누구인지">' +
