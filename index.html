@@ -350,8 +350,8 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
   if(tab=='trn'){
     var brsL=brList().slice().sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id}),cur=brsL.find(function(b){return b.id==trId})||brsL[0];
     h='';
-    if(canMake()){var chk=C.order.filter(function(id){return !isOff(P(id))}).map(function(id,i){var p=P(id);return '<label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px;color:var(--tx)"><input type="checkbox" class="tp" value="'+id+'"'+(trSel.indexOf(id)>=0?' checked':'')+' onchange="cntP()" style="width:auto;padding:0"> '+(p.guest?'게':(i+1))+' '+esc(dn(p.name))+' <span class="mu">'+p.grade+'</span></label>'}).join('');
-      h+='<div class="card"><b>새 대진표 (16강 토너먼트 · 시드 4명)</b><div class="mu" style="margin:2px 0 4px">임원·관리자가 만들 수 있고, 승자 입력과 삭제는 관리자만 할 수 있습니다.</div><div class="row"><div><label>대회 이름</label><input id="tn_n" value="'+esc(trNm)+'" placeholder="예: 12월 정기 대회"></div><div><label>날짜</label><input type="date" id="tn_d" value="'+dt+'"></div></div><label>참가자 (8~16명, 시드는 랭킹 상위 4명: 1번 시드 1번 자리, 2번 시드 16번 자리, 4번 시드 8번 자리, 3번 시드 9번 자리) <span id="trc">'+trSel.length+'명 선택</span></label><div id="tpl" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;max-height:260px;overflow-y:auto;padding:6px;border:1px solid var(--ln);border-radius:8px">'+chk+'</div><div style="margin-top:8px"><button class="btn sm" onclick="selPlayers(16)">상위 16명 선택</button> <button class="btn sm" onclick="selPlayers(0)">전체 해제</button></div><button class="btn" onclick="mkBr()">대진표 만들기</button><div class="msg '+(trErr?'e':'')+'">'+trMsg+'</div></div>'}
+    if(canMake()){var chk=C.order.filter(function(id){return !isOff(P(id))}).concat(S.players.filter(function(p){return p.guest&&!isOff(p)}).map(function(p){return p.id})).map(function(id,i){var p=P(id);return '<label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px;color:var(--tx)"><input type="checkbox" class="tp" value="'+id+'"'+(trSel.indexOf(id)>=0?' checked':'')+' onchange="cntP()" style="width:auto;padding:0"> '+(p.guest?'게':(i+1))+' '+esc(dn(p.name))+' <span class="mu">'+p.grade+'</span></label>'}).join('');
+      h+='<div class="card"><b>새 대진표 (16강 토너먼트 · 시드 4명)</b><div class="mu" style="margin:2px 0 4px">임원·관리자가 만들 수 있고, 승자 입력과 삭제는 관리자만 할 수 있습니다.</div><div class="row"><div><label>대회 이름</label><input id="tn_n" value="'+esc(trNm)+'" placeholder="예: 12월 정기 대회"></div><div><label>날짜</label><input type="date" id="tn_d" value="'+dt+'"></div></div><label>참가자 (8~16명, 시드는 랭킹 상위 4명: 1번 시드 1번 자리, 2번 시드 16번 자리, 4번 시드 8번 자리, 3번 시드 9번 자리. 게스트는 목록 맨 아래에 \'게\'로 있고, 시드·랭킹·입상 점수에서 빠집니다) <span id="trc">'+trSel.length+'명 선택</span></label><div id="tpl" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;max-height:260px;overflow-y:auto;padding:6px;border:1px solid var(--ln);border-radius:8px">'+chk+'</div><div style="margin-top:8px"><button class="btn sm" onclick="selPlayers(16)">상위 16명 선택</button> <button class="btn sm" onclick="selPlayers(0)">전체 해제</button></div><label>새 게스트 (목록에 없는 사람. 쉼표로 구분, 등급은 홍길동(A)처럼 괄호로, 없으면 B)</label><input id="tn_g" value="'+esc(trGs)+'" placeholder="예: 홍길동(A), 김철수"><button class="btn" onclick="mkBr()">대진표 만들기</button><div class="msg '+(trErr?'e':'')+'">'+trMsg+'</div></div>'}
     if(!brsL.length)h+='<div class="card"><span class="mu">만든 대진표가 없습니다.</span></div>';
     else{h+='<div class="card"><label>대진표 선택</label><select onchange="trId=+this.value;draw()">'+brsL.map(function(b){return '<option value="'+b.id+'"'+(b.id==cur.id?' selected':'')+'>'+esc(b.name)+' · '+b.date+'</option>'}).join('')+'</select></div>'+
       '<div class="card"><div style="margin-bottom:8px"><b>'+esc(cur.name)+'</b> <span class="mu">'+cur.date+' · 시드 '+cur.seeds.map(function(id,i){return (i+1)+' '+(P(id)?esc(dn(P(id).name)):'?')}).join(' · ')+'</span></div>'+(brCanRe(cur)?'<div style="margin-bottom:10px"><button class="btn sm" style="padding:11px 16px" onclick="reBr('+cur.id+')">'+(brRe==cur.id?'한 번 더 누르면 자리를 다시 섞습니다':'다시 추첨')+'</button> <span class="mu">'+(brNote&&brNote.id==cur.id?brNote.t:'시드는 그대로, 나머지 자리만 바뀝니다.')+'</span></div>':'')+brHtml(cur)+(brCan()?'<p class="mu">이름 옆에 두 사람의 스코어를 넣으면 이긴 사람이 다음 칸으로 올라가고 경기 기록에 자동으로 들어갑니다. 16강에서 진 사람은 아래 패자조로 갑니다. 4게임인지 6게임인지는 스코어를 보고 정합니다(큰 쪽이 6 이상이면 6게임). 우승 10점, 준우승 5점, 패자조 우승 2점은 결과가 나오면 자동으로 더해집니다. 스코어를 모두 지우면 취소됩니다. 스코어 없이 이름만 눌러도 됩니다.</p>':'')+(canW||window.CAN_DROP?'<button class="btn sm d" onclick="delBr('+cur.id+')">'+(brDel==cur.id?'한 번 더 누르면 삭제됩니다':'대진표 삭제')+'</button>':'')+'</div>'}
@@ -603,9 +603,9 @@ function rkList(C){var GO={S:0,A:1,B:2,C:3},a=C.order.filter(function(id){return
   a.sort(function(x,y){var p=v(x),q=v(y),c=typeof p=='string'?p.localeCompare(q,'ko'):p-q;return c*rkSort.d||x.i-y.i});return a}
 var rlMsg='';
 function setRL(){var v=parseInt(document.getElementById('rl_n').value);if(!(v>=1)){rlMsg='1 이상의 숫자를 입력하세요.';return draw()}S.rankLimit=v;rlMsg='랭킹표를 '+v+'위까지 표시합니다.';save();draw()}
-var trId=null,trMsg='',trErr=false,brDel=null,trSel=[],trNm='',brRe=null,brNote=null;
+var trId=null,trMsg='',trErr=false,brDel=null,trSel=[],trNm='',trGs='',brRe=null,brNote=null;
 // 화면을 다시 그려도 고른 참가자·이름·날짜가 남게 한다
-function keepSel(){var e=document.getElementById('tn_n');if(!e)return;trNm=e.value;dt=document.getElementById('tn_d').value;trSel=Array.from(document.querySelectorAll('.tp:checked')).map(function(x){return +x.value})}
+function keepSel(){var e=document.getElementById('tn_n');if(!e)return;trNm=e.value;var g=document.getElementById('tn_g');if(g)trGs=g.value;dt=document.getElementById('tn_d').value;trSel=Array.from(document.querySelectorAll('.tp:checked')).map(function(x){return +x.value})}
 function brList(){return S.brs}
 function newBrId(){return S.nid++}
 function brAdd(b){S.brs.push(b);save()}
@@ -655,18 +655,31 @@ function selPlayers(n){document.querySelectorAll('.tp').forEach(function(e,i){e.
 function mkBr(){var ids=Array.from(document.querySelectorAll('.tp:checked')).map(function(e){return +e.value}),nm=document.getElementById('tn_n').value.trim(),d=document.getElementById('tn_d').value,C=calc();
   trErr=true;
   if(!d){trMsg='날짜를 선택하세요.';return draw()}
-  if(ids.length<8||ids.length>16){trMsg='참가자는 8~16명이어야 합니다. (현재 '+ids.length+'명)';return draw()}
-  var reg=C.order.filter(function(id){return ids.indexOf(id)>=0});
-  if(reg.length<4){trMsg='시드를 정하려면 랭킹에 있는 선수가 4명 이상 필요합니다.';return draw()}
+  var gs=brGuestParse(document.getElementById('tn_g').value,ids);if(gs.err){trMsg=gs.err;return draw()}
+  if(gs.add.length&&!canW&&!window.CAN_MAKE){trMsg='새 게스트는 관리자만 추가할 수 있습니다. 경기 입력에서 게스트로 먼저 등록된 사람은 위 목록에서 고르세요.';return draw()}
+  ids=ids.concat(gs.old);var nw=gs.add.length;
+  if(ids.length+nw<8||ids.length+nw>16){trMsg='참가자는 8~16명이어야 합니다. (현재 '+(ids.length+nw)+'명)';return draw()}
+  gs.add.forEach(function(g){g.id=S.nid++;S.players.push(g);ids.push(g.id)});
+  var reg=C.order.filter(function(id){return ids.indexOf(id)>=0&&!P(id).guest});
+  if(reg.length<4){brGuestUndo(gs.add);trMsg='시드를 정하려면 랭킹에 있는 선수가 4명 이상 필요합니다.';return draw()}
   var key=ids.slice().sort().join(),dup=brList().find(function(b){return b.date==d&&!brPlayed(b)&&b.slots.filter(Boolean).sort().join()==key});
-  if(dup){trId=dup.id;trMsg="같은 날짜, 같은 참가자의 대진표가 이미 있습니다. 자리를 바꾸려면 아래 '다시 추첨'을 누르세요.";return draw()}
+  if(dup){brGuestUndo(gs.add);trId=dup.id;trMsg="같은 날짜, 같은 참가자의 대진표가 이미 있습니다. 자리를 바꾸려면 아래 '다시 추첨'을 누르세요.";return draw()}
   var seeds=reg.slice(0,4),others=sh(ids.filter(function(id){return seeds.indexOf(id)<0})),slots=[];
   for(var i=0;i<16;i++)slots.push(-1);
   slots[0]=seeds[0];slots[15]=seeds[1];slots[8]=seeds[2];slots[7]=seeds[3];
   [1,14,6,9,3,12,4,11].slice(0,16-ids.length).forEach(function(i){slots[i]=0});
   var oi=0;for(var j=0;j<16;j++)if(slots[j]==-1)slots[j]=others[oi++];
   var b={id:newBrId(),name:nm||(d+' 대회'),date:d,fmt:6,slots:slots,seeds:seeds,res:{},sc:{},mids:{}};
-  brAdd(b);trId=b.id;dt=d;trErr=false;trMsg='대진표를 만들었습니다.';document.getElementById('tn_n').value='';draw()}
+  if(nw&&canW)save();brAdd(b,gs.add);trId=b.id;dt=d;trErr=false;trMsg='대진표를 만들었습니다.'+(nw?' 새 게스트 '+nw+'명: '+esc(gs.add.map(function(g){return dn(g.name)}).join(', ')):'');trGs='';document.getElementById('tn_n').value='';draw()}
+// 새 게스트 칸: 이미 있는 이름(회원·게스트)은 그 사람으로, 없는 이름은 새 게스트로 만든다(아직 명단에 넣지 않음)
+function brGuestParse(txt,ids){var old=[],add=[],seen={},err='';
+  String(txt||'').split(/[,，\n]+/).forEach(function(tok){tok=tok.replace(/\s+(?=[(（])/,'').trim();if(!tok||err)return;
+    var m=tok.match(/^(.+?)[(（]([SABCsabc])[)）]$/),n=canon(m?m[1]:tok),g=m?m[2].toUpperCase():'B';if(!n)return;
+    if(seen[n]){err=n+' 이름이 두 번 들어갔습니다.';return}seen[n]=1;
+    var p=findByName(n);if(p){if(ids.indexOf(p.id)<0&&old.indexOf(p.id)<0)old.push(p.id);return}
+    add.push({name:n,grade:g,guest:true})});
+  return{old:old,add:add,err:err}}
+function brGuestUndo(list){list.forEach(function(g){var i=S.players.indexOf(g);if(i>=0)S.players.splice(i,1)});if(list.length&&S.nid>list[0].id)S.nid=list[0].id}
 function brPlayed(b){return Object.keys(b.res).length>0}
 function brCanRe(b){return (brCan()||canMake())&&!brPlayed(b)}
 // 다시 추첨: 시드와 부전승 칸은 두고 나머지 사람만 다시 섞는다. 경기 결과가 하나라도 있으면 안 된다
