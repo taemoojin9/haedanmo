@@ -77,4 +77,4 @@ function capTable(table,title,list){
     if(o.n.length)x1=run(o.n,x1,y+h/2+.5,70);
     x1=Math.max(pad+48,x1+8);run(o.p,x1,y+(o.sub?h/2-2:h/2+.5),W-pad-x1);y+=h});
   return x.canvas.toDataURL('image/png')}
-// 대진표를 그림으로. 화면에서 옆으로 밀어야 보이는 칸까지 모두 담는다. r0: 0 승자조, 5 패자조
+// 대진표를 그림으로. 화면에서 옆으로 밀어야 보이는 칸까지 모두 담는다. r0: 0 본선, 5 패자조
