@@ -12,4 +12,4 @@ var CONFIG = {
 };
 CONFIG.moneyOnly = true;
 CONFIG.home = '../';
-window.APP_VERSION = '해단모 회계 1.0 (68) · 2027.01.02 빌드';
+window.APP_VERSION = '해단모 회계 1.0 (69) · 2027.01.02 빌드';

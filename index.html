@@ -44,8 +44,8 @@ input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.2em}
 .mu{color:var(--mu);font-size:13px}
 .bkb{width:100%;box-sizing:border-box;border:1px solid var(--bb);border-radius:8px;background:var(--bx);overflow:hidden}
 .bkr{display:flex;align-items:stretch;height:32px;box-sizing:border-box;font-size:13px}.bkr+.bkr{border-top:1px solid var(--bb)}
-.bkr>div{padding:0 8px;line-height:31px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bkr input{flex:0 0 36px;width:36px;border:0;border-left:1px solid var(--bb);border-radius:0;padding:0;text-align:center;font-size:16px;background:none;color:inherit}
+.bkr>div{padding:0 6px;line-height:31px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bkr input{flex:0 0 28px;width:28px;border:0;border-left:1px solid var(--bb);border-radius:0;padding:0;text-align:center;font-size:16px;background:none;color:inherit}
 .bkr.win{background:var(--bf);color:#fff;font-weight:700}.bkr.win .mu{color:inherit;opacity:.8}
 .w{color:var(--ac);font-weight:700}.ls{color:var(--rd)}
 tr.cl{cursor:pointer}
@@ -590,18 +590,18 @@ function capTable(table,title,list){
   return x.canvas.toDataURL('image/png')}
 // 대진표를 그림으로. 화면에서 옆으로 밀어야 보이는 칸까지 모두 담는다. r0: 0 승자조, 5 패자조
 function capDraw(b,r0){
-  var nm=r0?['8강','4강','결승']:['16강','8강','4강','결승'],n0=r0?4:8,rn=nm.length,bw=136,bh=52,gap=22,pad=14,top=70,slot=66,
+  var nm=r0?['8강','4강','결승']:['16강','8강','4강','결승'],n0=r0?4:8,rn=nm.length,bw=118,bh=52,gap=20,pad=14,top=70,slot=66,
     W=pad*2+rn*(bw+gap)+96,H=top+n0*slot+pad,x=capCanvas(W,H),c,i,q;
   function v(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
   function tx(s,px,bold,col,al,X,Y,w){x.font=capFont(px,bold);x.fillStyle=col;x.textAlign=al;x.fillText(s,X,Y,w)}
   function X(c){return pad+c*(bw+gap)}function Y(c,i){return top+slot*(1<<c)*(i+.5)}
-  var fg=v('--tx'),mu=v('--mu'),ac=v('--ac'),bb=v('--bb');
+  var fg=v('--tx'),mu=v('--mu'),bb=v('--bb');
   tx('🎾 '+b.name+' · '+(r0?'패자조':'승자조'),17,1,fg,'left',pad,24,W-pad*2-90);tx(b.date,12,0,mu,'right',W-pad,24);
   brLines(b,r0,rn,X,Y,bw,gap,bh/4).forEach(function(l){x.strokeStyle=v(l.w?'--br':'--bl');x.lineWidth=l.w?2.2:1.2;x.beginPath();
     l.p.forEach(function(q,j){x[j?'lineTo':'moveTo'](q[0],q[1])});x.stroke()});
   for(c=0;c<rn;c++){tx(nm[c],12,1,mu,'center',X(c)+bw/2,54);
     for(i=0;i<(n0>>c);i++){var r=r0+c,k=r+'-'+i;if(r0&&!brHas(b,r,i))continue;
-      var p=brPart(b,r,i),w=p[0]&&p[1]?b.res[k]:0,pt=w?/^(\d+):(\d+)$/.exec(b.sc[k]||''):null,x0=X(c),y0=Y(c,i)-bh/2;
+      var p=brPart(b,r,i),w=brAdv(b,r,i),pt=p[0]&&p[1]&&w?/^(\d+):(\d+)$/.exec(b.sc[k]||''):null,x0=X(c),y0=Y(c,i)-bh/2;
       x.fillStyle=v('--bx');x.fillRect(x0,y0,bw,bh);
       for(q=0;q<2;q++){var id=p[q],win=w&&w==id,ym=y0+bh*(q*2+1)/4,pl=id&&P(id),sd=b.seeds.indexOf(id);
         if(win){x.fillStyle=v('--bf');x.fillRect(x0,y0+q*bh/2,bw,bh/2)}
@@ -611,7 +611,8 @@ function capDraw(b,r0){
       x.strokeStyle=bb;x.lineWidth=1;x.strokeRect(x0+.5,y0+.5,bw-1,bh-1);x.beginPath();x.moveTo(x0,y0+bh/2);x.lineTo(x0+bw,y0+bh/2);x.stroke()}}
   var ch=brAdv(b,r0+rn-1,0),cx=X(rn)+48,cy=Y(rn-1,0),cp=ch&&P(ch);
   tx(r0?'패자조 우승':'우승',12,1,mu,'center',cx,54);
-  if(cp){tx('🏆',22,0,fg,'center',cx,cy-16);tx(dn(cp.name),15,1,ac,'center',cx,cy+12,92)}else tx('—',13,0,mu,'center',cx,cy);
+  x.fillStyle=v(cp?'--bf':'--bx');x.fillRect(X(rn),cy-20,96,40);x.strokeStyle=bb;x.lineWidth=1;x.strokeRect(X(rn)+.5,cy-19.5,95,39);
+  tx(cp?'🏆 '+dn(cp.name):'—',14,cp,cp?'#fff':mu,'center',cx,cy+.5,88);
   return x.canvas.toDataURL('image/png')}
 var SEASON='2026-12-16';
 var INITPTS=[273,223,541,70,2200,475,925,1045,341,1273,574,413,519,386,305,452,398,357,121,425,296,187,343,276,370,156,137,257,26,261,14,24,309,36,27,2,25,0,0,0,0];
@@ -738,14 +739,14 @@ function brLines(b,r0,rn,X,Y,bw,gap,d){var a=[];
     var w=brAdv(b,r,i),y=Y(c,i)+(w?(brPart(b,r,i)[0]==w?-d:d):0),x=X(c)+bw,y2=c<rn-1?Y(c+1,i>>1)+(i%2?d:-d):Y(c,i);
     a.push({w:!!w,p:[[x,y],[x+gap/2,y],[x+gap/2,y2],[x+gap,y2]]})}
   return a.sort(function(m,n){return m.w-n.w})}
-function brDraw(b,r0,nm,ttl){var n0=r0?4:8,rn=nm.length,H=n0*84,bw=146,gap=24,hd=24,sd=b.seeds,W=rn*(bw+gap)+100,
+function brDraw(b,r0,nm,ttl){var n0=r0?4:8,rn=nm.length,H=n0*84,bw=124,gap=20,hd=24,sd=b.seeds,W=rn*(bw+gap)+92,
     h='<div id="brw'+(r0||'')+'" style="overflow-x:auto"><div style="position:relative;display:flex;gap:'+gap+'px;width:'+W+'px"><svg width="'+W+'" height="'+H+'" style="position:absolute;left:0;top:'+hd+'px;pointer-events:none" fill="none" aria-hidden="true">';
   brLines(b,r0,rn,function(c){return c*(bw+gap)},function(c,i){return 84*(1<<c)*(i+.5)},bw,gap,16).forEach(function(l){
     h+='<polyline points="'+l.p.join(' ')+'" style="stroke:var('+(l.w?'--br':'--bl')+');stroke-width:'+(l.w?2.5:1.5)+'"/>'});
   h+='</svg>';
   function top(t){return '<div class="mu" style="text-align:center;height:'+hd+'px"><b>'+t+'</b></div>'}
   for(var c=0;c<rn;c++){var r=r0+c;h+='<div style="flex:0 0 '+bw+'px">'+top(nm[c]);
-    for(var i=0;i<(n0>>c);i++){var p=brPart(b,r,i),k=r+'-'+i,ok=p[0]&&p[1],w=ok?b.res[k]:0,pt=w?/^(\d+):(\d+)$/.exec(b.sc[k]||''):null;
+    for(var i=0;i<(n0>>c);i++){var p=brPart(b,r,i),k=r+'-'+i,ok=p[0]&&p[1],w=brAdv(b,r,i),pt=ok&&w?/^(\d+):(\d+)$/.exec(b.sc[k]||''):null;
       h+='<div style="position:relative;height:'+84*(1<<c)+'px;display:flex;align-items:center'+(r0&&!brHas(b,r,i)?';visibility:hidden':'')+'"><div class="bkb">';
       for(var q=0;q<2;q++){var id=p[q],isw=w&&w==id,t;
         if(!id)t='<span class="mu">'+(r==0||r0&&!brHas(b,r-1,2*i+q)?'부전승':'—')+'</span>';
@@ -755,7 +756,7 @@ function brDraw(b,r0,nm,ttl){var n0=r0?4:8,rn=nm.length,H=n0*84,bw=146,gap=24,hd
       h+='</div>'+(b.sc[k]&&!pt?'<div class="mu" style="position:absolute;left:8px;top:calc(50% + 33px);font-size:11px;line-height:9px">'+esc(b.sc[k])+'</div>':'')+'</div>'}
     h+='</div>'}
   var ch=brAdv(b,r0+rn-1,0);
-  h+='<div style="flex:0 0 100px">'+top(ttl)+'<div style="height:'+H+'px;display:flex;align-items:center;justify-content:center"><div style="text-align:center;font-weight:700;color:var(--ac)">'+(ch&&P(ch)?'🏆<br>'+esc(dn(P(ch).name)):'<span class="mu">—</span>')+'</div></div></div>';
+  h+='<div style="flex:0 0 92px">'+top(ttl)+'<div style="height:'+H+'px;display:flex;align-items:center"><div class="bkb"><div class="bkr'+(ch&&P(ch)?' win':'')+'" style="height:40px"><div style="flex:1;min-width:0;text-align:center;line-height:40px;font-size:14px">'+(ch&&P(ch)?'🏆 '+esc(dn(P(ch).name)):'<span class="mu">—</span>')+'</div></div></div></div></div>';
   return h+'</div></div>'}
 function joinedOf(id){var p=P(id);if(p&&p.joined)return p.joined;var f='';S.matches.forEach(function(m){if((m.w==id||m.l==id)&&(!f||m.date<f))f=m.date});return f}
 function setJ(id,v){var p=P(id);if(!p)return;if(v)p.joined=v;else delete p.joined;save();draw()}
