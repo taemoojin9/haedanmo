@@ -80,24 +80,26 @@ var Site = (function () {
     doc.slots = doc.slots.map(function (id) { return map[id] || id; });
     doc.seeds = doc.seeds.map(function (id) { return map[id] || id; });
   }
-  // 다시 추첨: 자리만 바꾼다. 경기 결과가 있으면 서버 규칙이 막는다
-  function move(m) {
+  // 한 가지만 고친다. slots: 다시 추첨(경기 결과가 있으면 서버 규칙이 막는다), name: 이름 바꾸기(관리자만, 서버 규칙도 같다)
+  function patch(m, field) {
     var b = clean(m.bracket);
-    if (!canMake() || !b) return;
+    if (!b || !(field === 'name' ? canDrop() : canMake())) return;
+    if (field === 'name' && !(b.name = b.name.trim().slice(0, 60))) return;
+    var change = {}; change[field] = b[field];
     saving++;
     document.getElementById('status').textContent = '저장 중…';
     work = work.then(async function () {
       var bad = false;
       try {
         if (!times[b.id]) throw new Error();
-        var r = await Auth.api('brackets/' + b.id + '?updateMask.fieldPaths=slots&currentDocument.updateTime=' + encodeURIComponent(times[b.id]), 'PATCH', { fields: { slots: write(b.slots) } });
+        var r = await Auth.api('brackets/' + b.id + '?updateMask.fieldPaths=' + field + '&currentDocument.updateTime=' + encodeURIComponent(times[b.id]), 'PATCH', { fields: write(change).mapValue.fields });
         if (!r.ok) throw new Error();
         times[b.id] = (await r.json()).updateTime;
-        brackets = brackets.map(function (x) { return x.id === b.id ? Object.assign({}, x, { slots: b.slots }) : x; });
+        brackets = brackets.map(function (x) { return x.id === b.id ? Object.assign({}, x, change) : x; });
       } catch (e) { bad = stale = true; }
       saving--;
       if (!saving) document.getElementById('status').textContent = '';
-      if (bad) send({ type: 'moveFailed', id: b.id, text: '저장하지 못했습니다. 다시 해 주세요.' });
+      if (bad) send({ type: field === 'name' ? 'renameFailed' : 'moveFailed', id: b.id, text: (field === 'name' ? '이름을 ' : '') + '저장하지 못했습니다. 다시 해 주세요.' });
       if (saving) return;
       version++; sync();
       if (stale) { stale = false; loadBrackets(); }
@@ -184,7 +186,8 @@ var Site = (function () {
     var m = e.data;
     if (m.type === 'ready') { loaded = true; sent = ''; sync(); }
     if (m.type === 'bracket') work = work.then(function () { return add(m.bracket, m.guests); });
-    if (m.type === 'redraw') move(m);
+    if (m.type === 'redraw') patch(m, 'slots');
+    if (m.type === 'rename') patch(m, 'name');
     if (m.type === 'score') score(m);
     if (m.type === 'dropBracket') drop(m.id);
     if (m.type === 'image') showShot(m.url);

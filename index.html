@@ -363,7 +363,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
       h+='<div class="card"><b>새 대진표 (16강 토너먼트 · 시드 4명)</b><div class="mu" style="margin:2px 0 4px">임원·관리자가 만들 수 있고, 승자 입력과 삭제는 관리자만 할 수 있습니다.</div><div class="row"><div><label>대회 이름</label><input id="tn_n" value="'+esc(trNm)+'" placeholder="예: 12월 정기 대회"></div><div><label>날짜</label><input type="date" id="tn_d" value="'+dt+'"></div></div><label>참가자 (8~16명, 시드는 랭킹 상위 4명: 1번 시드 1번 자리, 2번 시드 16번 자리, 4번 시드 8번 자리, 3번 시드 9번 자리. 게스트는 목록 맨 아래에 \'게\'로 있고, 시드·랭킹·입상 점수에서 빠집니다) <span id="trc">'+trSel.length+'명 선택</span></label><div id="tpl" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;max-height:260px;overflow-y:auto;padding:6px;border:1px solid var(--ln);border-radius:8px">'+chk+'</div><div style="margin-top:8px"><button class="btn sm" onclick="selPlayers(16)">상위 16명 선택</button> <button class="btn sm" onclick="selPlayers(0)">전체 해제</button></div><label>새 게스트 (목록에 없는 사람. 쉼표로 구분, 등급은 홍길동(A)처럼 괄호로, 없으면 B)</label><input id="tn_g" value="'+esc(trGs)+'" placeholder="예: 홍길동(A), 김철수"><button class="btn" onclick="mkBr()">대진표 만들기</button><div class="msg '+(trErr?'e':'')+'">'+trMsg+'</div></div>'}
     if(!brsL.length)h+='<div class="card"><span class="mu">만든 대진표가 없습니다.</span></div>';
     else{h+='<div class="card"><label>대진표 선택</label><select onchange="trId=+this.value;draw()">'+brsL.map(function(b){return '<option value="'+b.id+'"'+(b.id==cur.id?' selected':'')+'>'+esc(b.name)+' · '+b.date+'</option>'}).join('')+'</select></div>'+
-      '<div class="card"><div style="margin-bottom:8px"><b>'+esc(cur.name)+'</b> <span class="mu">'+cur.date+' · 시드 '+cur.seeds.map(function(id,i){return (i+1)+' '+(P(id)?esc(dn(P(id).name)):'?')}).join(' · ')+'</span></div>'+(brCanRe(cur)?'<div style="margin-bottom:10px"><button class="btn sm" style="padding:11px 16px" onclick="reBr('+cur.id+')">'+(brRe==cur.id?'한 번 더 누르면 자리를 다시 섞습니다':'다시 추첨')+'</button> <span class="mu">'+(brNote&&brNote.id==cur.id?brNote.t:'시드는 그대로, 나머지 자리만 바뀝니다.')+'</span></div>':'')+brHtml(cur)+(brCan()?'<p class="mu">이름 옆에 두 사람의 스코어를 넣으면 이긴 사람이 다음 칸으로 올라가고 경기 기록에 자동으로 들어갑니다. 16강에서 진 사람은 아래 패자조로 갑니다. 4게임인지 6게임인지는 스코어를 보고 정합니다(큰 쪽이 6 이상이면 6게임). 우승 10점, 준우승 5점, 패자조 우승 2점은 결과가 나오면 자동으로 더해집니다. 스코어를 모두 지우면 취소됩니다. 스코어 없이 이름만 눌러도 됩니다.</p>':'')+(canW||window.CAN_DROP?'<button class="btn sm d" onclick="delBr('+cur.id+')">'+(brDel==cur.id?'한 번 더 누르면 삭제됩니다':'대진표 삭제')+'</button>':'')+'</div>'}
+      '<div class="card">'+brNmHtml(cur)+'<div style="margin-bottom:8px"><b>'+esc(cur.name)+'</b> <span class="mu">'+cur.date+' · 시드 '+cur.seeds.map(function(id,i){return (i+1)+' '+(P(id)?esc(dn(P(id).name)):'?')}).join(' · ')+'</span></div>'+(brCanRe(cur)?'<div style="margin-bottom:10px"><button class="btn sm" style="padding:11px 16px" onclick="reBr('+cur.id+')">'+(brRe==cur.id?'한 번 더 누르면 자리를 다시 섞습니다':'다시 추첨')+'</button> <span class="mu">'+(brNote&&brNote.id==cur.id?brNote.t:'시드는 그대로, 나머지 자리만 바뀝니다.')+'</span></div>':'')+brHtml(cur)+(brCan()?'<p class="mu">이름 옆에 두 사람의 스코어를 넣으면 이긴 사람이 다음 칸으로 올라가고 경기 기록에 자동으로 들어갑니다. 16강에서 진 사람은 아래 패자조로 갑니다. 4게임인지 6게임인지는 스코어를 보고 정합니다(큰 쪽이 6 이상이면 6게임). 우승 10점, 준우승 5점, 패자조 우승 2점은 결과가 나오면 자동으로 더해집니다. 스코어를 모두 지우면 취소됩니다. 스코어 없이 이름만 눌러도 됩니다.</p>':'')+(canW||window.CAN_DROP?'<button class="btn sm d" onclick="delBr('+cur.id+')">'+(brDel==cur.id?'한 번 더 누르면 삭제됩니다':'대진표 삭제')+'</button>':'')+'</div>'}
   }
   if(tab=='per'){
     var pp=perP&&P(perP)?+perP:0;
@@ -643,7 +643,8 @@ function rkList(C){var GO={S:0,A:1,B:2,C:3},a=C.order.filter(function(id){return
   a.sort(function(x,y){var p=v(x),q=v(y),c=typeof p=='string'?p.localeCompare(q,'ko'):p-q;return c*rkSort.d||x.i-y.i});return a}
 var rlMsg='';
 function setRL(){var v=parseInt(document.getElementById('rl_n').value);if(!(v>=1)){rlMsg='1 이상의 숫자를 입력하세요.';return draw()}S.rankLimit=v;rlMsg='랭킹표를 '+v+'위까지 표시합니다.';save();draw()}
-var trId=null,trMsg='',trErr=false,brDel=null,trSel=[],trNm='',trGs='',brRe=null,brNote=null;
+var trId=null,trMsg='',trErr=false,brDel=null,trSel=[],trNm='',trGs='',brRe=null,brNote=null,brNm=null;   // brNm: 이름을 고치는 중인 대진표 {id, v: 적고 있는 이름, e: 안내}
+
 // 화면을 다시 그려도 고른 참가자·이름·날짜가 남게 한다
 function keepSel(){var e=document.getElementById('tn_n');if(!e)return;trNm=e.value;var g=document.getElementById('tn_g');if(g)trGs=g.value;dt=document.getElementById('tn_d').value;trSel=Array.from(document.querySelectorAll('.tp:checked')).map(function(x){return +x.value})}
 function brList(){return S.brs}
@@ -651,6 +652,7 @@ function newBrId(){return S.nid++}
 function brAdd(b){S.brs.push(b);save()}
 function brSave(b){save()}
 function brMove(b){save()}
+function brRename(b){save()}
 function brRemove(id){S.brs=S.brs.filter(function(b){return b.id!=id})}
 function sh(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 // 칸 번호: 0~3은 본선(16강~결승), 5~7은 패자조(8강~결승). 패자조에는 16강에서 실제로 진 사람만 간다(부전승으로 올라간 사람은 빠진다)
@@ -728,6 +730,16 @@ function reBr(id){var b=brList().find(function(x){return x.id==id});if(!b||!brCa
   brRe=null;var at=[],i;for(i=0;i<16;i++)if(b.slots[i]&&b.seeds.indexOf(b.slots[i])<0)at.push(i);
   var old=at.map(function(i){return b.slots[i]}),now;do now=sh(old.slice());while(now.join()==old.join()&&at.length>1);
   at.forEach(function(i,n){b.slots[i]=now[n]});brNote={id:id,t:'자리를 다시 섞었습니다.'};brMove(b);draw()}
+// 대진표 이름 바꾸기: 관리자만(서버 규칙도 같다)
+function brCanNm(){return canW||!!window.CAN_DROP}
+function brNmHtml(b){if(!brCanNm())return '';
+  if(!brNm||brNm.id!=b.id||brNm.v==null)return '<div style="float:right;margin-left:8px"><button class="btn sm" style="padding:9px 12px" onclick="nmBr('+b.id+')">이름 바꾸기</button></div>'+(brNm&&brNm.id==b.id&&brNm.e?'<div class="msg e" style="margin:0 0 6px">'+esc(brNm.e)+'</div>':'');
+  return '<div style="margin-bottom:12px"><label for="br_nm" style="margin-top:0">대진표 이름</label><input id="br_nm" maxlength="60" value="'+esc(brNm.v)+'" oninput="brNm.v=this.value" onkeydown="if(event.key==\'Enter\'&&!event.isComposing&&event.keyCode!=229)nmSave('+b.id+')">'+(brNm.e?'<div class="msg e">'+esc(brNm.e)+'</div>':'')+
+    '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="margin:0;flex:1" onclick="nmSave('+b.id+')">저장</button><button class="btn sm" style="padding:9px 16px" onclick="brNm=null;draw()">취소</button></div></div>'}
+function nmBr(id){var b=brList().find(function(x){return x.id==id});if(!b||!brCanNm())return;brNm={id:id,v:b.name};draw();var e=document.getElementById('br_nm');if(e){e.focus();e.select()}}
+function nmSave(id){var b=brList().find(function(x){return x.id==id});if(!b||!brCanNm()||!brNm||brNm.id!=id||brNm.v==null)return;
+  var v=brNm.v.replace(/\s+/g,' ').trim().slice(0,60);if(!v){brNm.e='이름을 입력하세요.';return draw()}
+  var ch=v!=b.name;brNm=null;if(ch){b.name=v;brRename(b)}draw()}
 function delBr(id){if(brDel!=id){brDel=id;trErr=true;trMsg='한 번 더 누르면 대진표와 그 경기 기록, 입상 점수가 삭제됩니다.';return draw()}brDel=null;S.matches=S.matches.filter(function(m){return m.br!=id});S.adj=S.adj.filter(function(a){return a.br!=id});brRemove(id);trId=null;trErr=false;trMsg='삭제했습니다.';save();draw()}
 function brHtml(b){var n=brLos(b);
   function head(t,note,r0,css){return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;'+css+'"><div style="flex:1;min-width:0"><b>'+t+'</b> <span class="mu">'+note+'</span></div>'+(r0&&n<2?'':capBtn('capBr('+b.id+','+r0+')'))+'</div>'}
@@ -806,6 +818,7 @@ function brWrite(b){if(!REFB)return;REFB.doc(String(b.id)).set(b).catch(function
 function brAdd(b){b.at=Date.now();BR.push(b);brWrite(b)}
 function brSave(b){if(canW)brWrite(b);save()}
 function brMove(b){if(!REFB)return;REFB.doc(String(b.id)).update({slots:b.slots}).catch(function(e){brNote={id:b.id,t:'저장하지 못했습니다. 다시 해 주세요.'};draw()})}
+function brRename(b){if(!canW||!REFB)return;REFB.doc(String(b.id)).update({name:b.name}).catch(function(e){brNm={id:b.id,e:'이름을 저장하지 못했습니다. 다시 해 주세요.'};draw()})}
 function brRemove(id){BR=BR.filter(function(x){return x.id!=id});if(canW&&REFB)REFB.doc(String(id)).delete().catch(function(e){stat('삭제 실패: '+(e&&e.code||''))})}
 function migBrs(){if(!canW||!REFB||mode!='sync'||!S.brs||!S.brs.length)return;S.brs.forEach(function(x){brWrite(x)});S.brs=[];save()}
 var ADMINS=['taemoojin9@gmail.com'];
