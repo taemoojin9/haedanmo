@@ -15,7 +15,7 @@ function calc(asOf){var ev0=asOf||td(),cut=(S.seasons||[SEASON]).filter(function
   init=order.slice();S.players.forEach(function(p){st[p.id]={w:0,l:0,pt:0,b:0}});S.adj.forEach(function(a){if((!asOf||a.date<=asOf)&&(!cut||a.date>=cut)&&st[a.p]){st[a.p].pt+=a.pts;st[a.p].b+=a.pts}});
   evs().filter(function(m){return !asOf||m.date<=asOf}).forEach(function(m){
     if(cur!==null&&m.date!==cur){snap[cur]=order.slice();chg={}}cur=m.date;
-    if(m.mv){var i0=order.indexOf(m.p);if(i0>=0){info[m.id]={from:rkOf(m.p)};order.splice(i0,1);order.splice(Math.min(Math.max(m.to-1,0),order.length),0,m.p);info[m.id].to=rkOf(m.p);var dv=info[m.id].from-info[m.id].to;if(dv)chg[m.p]=dv}return}
+    if(m.mv){var i0=order.indexOf(m.p);if(i0>=0){info[m.id]={from:rkOf(m.p)};order.splice(i0,1);order.splice(Math.min(Math.max(m.to-1,0),order.length),0,m.p);info[m.id].to=rkOf(m.p);if(info[m.id].to>info[m.id].from)chg[m.p]=(chg[m.p]||0)|2}return}
     var L=P(m.l),W=P(m.w);if(!L||!W)return;
     var inS=!cut||m.date>=cut;if(inS){st[m.w].w++;st[m.l].l++}
     var gw=m.gw||W.guest,gl=m.gl||L.guest,pw=gw?0:BASE[m.lg||L.grade]+(m.fmt==6?1:0),pl=gl?0:1;
@@ -25,13 +25,13 @@ function calc(asOf){var ev0=asOf||td(),cut=(S.seasons||[SEASON]).filter(function
     if(s&&s.w==m.w)s.c++;else streak[k]=s={w:m.w,c:1};s.mid=m.id;
     if(iw<il){if(s.c>1)s.c=1;return}
     if(s.c>=2){order.splice(iw,1);order.splice(il,0,m.w);promo[m.id]=dn(W.name)+' ↑ '+dn(L.name)+' 위로 승급 ('+rkOf(m.w)+'위)';info[m.id].pr=1;proL.push({d:m.date,w:dn(W.name),l:dn(L.name)});
-      chg[m.w]=1;streak[k]=null}
+      chg[m.w]=(chg[m.w]||0)|1;streak[k]=null}
   });
   if(cur!==null)snap[cur]=order.slice();Object.keys(streak).forEach(function(k){var q=streak[k];if(!q)return;var a=k.split('-').map(Number),lo2=a[0]==q.w?a[1]:a[0],iw2=order.indexOf(q.w),il2=order.indexOf(lo2);if(il2>=0&&iw2>il2&&info[q.mid])info[q.mid].pd=1});var ds=Object.keys(snap).sort(),prev=ds.length>1?snap[ds[ds.length-2]]:(ds.length==1?init:null);return{order:[0,1,2].reduce(function(a,g){return a.concat(order.filter(function(id){return (off[id]||0)==g}))},[]),raw:order,st:st,promo:promo,info:info,snap:snap,dates:ds,init:init,prev:prev,proL:proL,chg:chg,reset:!!cut}
 }
-// 직전 기록일과 견준 순위 변동(+ 상승, - 하락). 이겨서 오른 사람과 순위 조정을 받은 사람만 센다.
-// 남의 승급에 밀려 내려가거나 남이 조정으로 내려가 저절로 올라간 것은 0
-function rkMove(C,id,i){var pi=C.prev?C.prev.filter(function(x){return !isOff(P(x))}).indexOf(id):-1,d=pi<0?0:pi-i;return d*(C.chg[id]||0)>0?d:0}
+// 직전 기록일과 견준 순위 변동(+ 상승, - 하락). 2승으로 오른 사람(1)과 순위 조정(월간 미참가)으로 내린 사람(2)만 센다.
+// 남의 승급에 밀려 내려가거나, 남이 내려가 저절로 올라가거나, 조정으로 올린 것은 0
+function rkMove(C,id,i){var pi=C.prev?C.prev.filter(function(x){return !isOff(P(x))}).indexOf(id):-1,d=pi<0?0:pi-i;return (C.chg[id]||0)&(d>0?1:2)?d:0}
 function capFont(px,bold){return (bold?'700 ':'')+px+'px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif'}
 function capCanvas(W,H){var k=Math.min(3,Math.max(2,window.devicePixelRatio||1));if(H*k>12000)k=12000/H;
   var cv=document.createElement('canvas');cv.width=Math.round(W*k);cv.height=Math.round(H*k);
