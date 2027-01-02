@@ -523,7 +523,15 @@ function cpImg(){try{navigator.clipboard.write([new ClipboardItem({'image/png':d
 function shImg(){try{var f=new File([d2b(capUrl)],'haedanmo.png',{type:'image/png'});navigator.share({files:[f]}).catch(function(){ovm('공유가 취소되었거나 막혀 있습니다. 이미지를 길게 눌러 저장하세요.')})}catch(e){ovm('공유가 막혀 있습니다. 이미지를 길게 눌러 저장하세요.')}}
 function capBtn(js){return '<button class="btn sm" style="flex:none;padding:8px 12px" onclick="'+js+'">📷 캡쳐</button>'}
 function cap(id){var el=document.getElementById(id);if(!el)return;
-  var t=el.querySelector('.capt')||el.querySelector('div');capRun(function(){return capTable(el.querySelector('table'),t?t.textContent.trim():'해단모')})}
+  var t=el.querySelector('.capt')||el.querySelector('div');capRun(function(){return capTable(el.querySelector('table'),t?t.textContent.trim():'해단모',capRows(el))})}
+// 시합결과 아래에 이어지는 그날의 경기(다음 날짜 앞까지)를 줄로 모은다. 글자마다 화면의 색·굵기를 적는다
+function capRows(el){var out=[];
+  function parts(box){var a=[],w=document.createTreeWalker(box,NodeFilter.SHOW_TEXT),n;
+    while(n=w.nextNode())if(!n.parentNode.closest('button')){var cs=getComputedStyle(n.parentNode);a.push({s:n.nodeValue,c:cs.color,b:parseInt(cs.fontWeight)>=600})}return a}
+  for(var e=el.nextElementSibling;e&&e.className=='m';e=e.nextElementSibling){
+    out.push({n:parts(e.querySelector('.n')),p:parts(e.querySelector('.p'))});
+    var pr=e.querySelector('.pro');if(pr)out.push({n:[],p:parts(pr),sub:1})}
+  return out}
 function capBr(id,r0){var b=brList().find(function(x){return x.id==id});if(b)capRun(function(){return capDraw(b,r0)})}
 function capRun(make){ovl('<div style="padding:40px 0">이미지를 만드는 중…</div>');
   setTimeout(function(){try{showImg(make())}catch(e){
@@ -535,11 +543,12 @@ function capCanvas(W,H){var k=Math.min(3,Math.max(2,window.devicePixelRatio||1))
   var cv=document.createElement('canvas');cv.width=Math.round(W*k);cv.height=Math.round(H*k);
   var x=cv.getContext('2d'),cs=getComputedStyle(document.body);x.scale(k,k);x.textBaseline='middle';
   x.fillStyle=cs.backgroundColor||'#fff';x.fillRect(0,0,W,H);x.fillStyle=cs.color||'#000';return x}
-// 표를 그림으로. 칸의 배경색·글자색은 화면 그대로
-function capTable(table,title){
+// 표를 그림으로. 칸의 배경색·글자색은 화면 그대로. list(경기 줄)가 있으면 표 아래에 이어 그린다
+function capTable(table,title,list){
   if(!table)throw new Error('no table');
   var rows=table.rows,W=Math.max(Math.min(table.parentNode.clientWidth||360,820),320),pad=8,tw=W-pad*2,
-    headH=26,rowH=22,titleH=30,H=titleH+headH+rowH*(rows.length-1)+pad,cols=[],sum=0,i,j;
+    headH=26,rowH=22,titleH=30,lineH=24,tableH=titleH+headH+rowH*(rows.length-1)+pad,
+    H=tableH+(list&&list.length?list.reduce(function(a,o){return a+(o.sub?18:lineH)},0)+pad:0),cols=[],sum=0,i,j;
   for(j=0;j<rows[0].cells.length;j++){var cw=rows[0].cells[j].offsetWidth||40;cols.push(cw);sum+=cw}
   cols=cols.map(function(c){return tw*c/sum});
   var x=capCanvas(W,H),y=titleH;
@@ -563,6 +572,16 @@ function capTable(table,title){
     }
     y+=rh;
   }
+  y+=pad;
+  function run(a,X,Y,max){var w=0,px=12,k;
+    function wd(){w=0;a.forEach(function(o){x.font=capFont(px,o.b);w+=x.measureText(o.s).width})}
+    for(wd();w>max&&px>8;wd())px-=.5;
+    x.textAlign='left';for(k=0;k<a.length;k++){x.font=capFont(px,a[k].b);x.fillStyle=a[k].c;x.fillText(a[k].s,X,Y);X+=x.measureText(a[k].s).width}
+    return X}
+  (list||[]).forEach(function(o,i){var h=o.sub?18:lineH,x1=pad+2;
+    if(i&&!o.sub){x.strokeStyle='rgba(128,128,128,.3)';x.lineWidth=0.5;x.beginPath();x.moveTo(pad,y+.25);x.lineTo(W-pad,y+.25);x.stroke()}
+    if(o.n.length)x1=run(o.n,x1,y+h/2+.5,70);
+    x1=Math.max(pad+48,x1+8);run(o.p,x1,y+(o.sub?h/2-2:h/2+.5),W-pad-x1);y+=h});
   return x.canvas.toDataURL('image/png')}
 // 대진표를 그림으로. 화면에서 옆으로 밀어야 보이는 칸까지 모두 담는다. r0: 0 승자조, 5 패자조
 function capDraw(b,r0){

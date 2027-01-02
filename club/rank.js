@@ -37,11 +37,12 @@ function capCanvas(W,H){var k=Math.min(3,Math.max(2,window.devicePixelRatio||1))
   var cv=document.createElement('canvas');cv.width=Math.round(W*k);cv.height=Math.round(H*k);
   var x=cv.getContext('2d'),cs=getComputedStyle(document.body);x.scale(k,k);x.textBaseline='middle';
   x.fillStyle=cs.backgroundColor||'#fff';x.fillRect(0,0,W,H);x.fillStyle=cs.color||'#000';return x}
-// 표를 그림으로. 칸의 배경색·글자색은 화면 그대로
-function capTable(table,title){
+// 표를 그림으로. 칸의 배경색·글자색은 화면 그대로. list(경기 줄)가 있으면 표 아래에 이어 그린다
+function capTable(table,title,list){
   if(!table)throw new Error('no table');
   var rows=table.rows,W=Math.max(Math.min(table.parentNode.clientWidth||360,820),320),pad=8,tw=W-pad*2,
-    headH=26,rowH=22,titleH=30,H=titleH+headH+rowH*(rows.length-1)+pad,cols=[],sum=0,i,j;
+    headH=26,rowH=22,titleH=30,lineH=24,tableH=titleH+headH+rowH*(rows.length-1)+pad,
+    H=tableH+(list&&list.length?list.reduce(function(a,o){return a+(o.sub?18:lineH)},0)+pad:0),cols=[],sum=0,i,j;
   for(j=0;j<rows[0].cells.length;j++){var cw=rows[0].cells[j].offsetWidth||40;cols.push(cw);sum+=cw}
   cols=cols.map(function(c){return tw*c/sum});
   var x=capCanvas(W,H),y=titleH;
@@ -65,5 +66,15 @@ function capTable(table,title){
     }
     y+=rh;
   }
+  y+=pad;
+  function run(a,X,Y,max){var w=0,px=12,k;
+    function wd(){w=0;a.forEach(function(o){x.font=capFont(px,o.b);w+=x.measureText(o.s).width})}
+    for(wd();w>max&&px>8;wd())px-=.5;
+    x.textAlign='left';for(k=0;k<a.length;k++){x.font=capFont(px,a[k].b);x.fillStyle=a[k].c;x.fillText(a[k].s,X,Y);X+=x.measureText(a[k].s).width}
+    return X}
+  (list||[]).forEach(function(o,i){var h=o.sub?18:lineH,x1=pad+2;
+    if(i&&!o.sub){x.strokeStyle='rgba(128,128,128,.3)';x.lineWidth=0.5;x.beginPath();x.moveTo(pad,y+.25);x.lineTo(W-pad,y+.25);x.stroke()}
+    if(o.n.length)x1=run(o.n,x1,y+h/2+.5,70);
+    x1=Math.max(pad+48,x1+8);run(o.p,x1,y+(o.sub?h/2-2:h/2+.5),W-pad-x1);y+=h});
   return x.canvas.toDataURL('image/png')}
 // 대진표를 그림으로. 화면에서 옆으로 밀어야 보이는 칸까지 모두 담는다. r0: 0 승자조, 5 패자조
