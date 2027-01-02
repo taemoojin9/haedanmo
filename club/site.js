@@ -52,15 +52,33 @@ var Site = (function () {
     if (json && key !== sent && !saving) { sent = key; send({ type: 'data', json: json, brackets: brackets, canMake: canMake(), canDrop: canDrop(), page: page }); }
     else send({ type: 'page', page: page });
   }
-  async function add(b) {
+  async function add(b, guests) {
     var doc = clean(b);
     try {
       if (!canMake() || !doc) throw new Error();
+      if (Array.isArray(guests) && guests.length) await addGuests(doc, guests);
       var r = await Auth.api('brackets?documentId=' + doc.id, 'POST', { fields: write(doc).mapValue.fields });
       if (!r.ok) throw new Error();
       times[doc.id] = (await r.json()).updateTime;
       brackets.push(doc);
+      if (guests && guests.length) { version++; sync(); }   // 명단이 바뀌어 화면에 새 번호로 다시 넘긴다
     } catch (e) { send({ type: 'failed', id: b.id, text: '대진표를 저장하지 못했습니다. 연결을 확인해 주세요.' }); }
+  }
+  // 대진표를 만들며 적은 새 게스트를 명단에 넣고, 대진표 자리의 임시 번호를 명단 번호로 바꾼다.
+  // 그사이 같은 이름이 명단에 들어왔으면 그 사람으로 한다
+  async function addGuests(doc, guests) {
+    var map = {};
+    await changeRoster(function () {
+      guests.forEach(function (g) {
+        var n = dn(String(g.name || '')), grade = /^[SABC]$/.test(g.grade) ? g.grade : 'B', tmp = Number(g.id) || 0;
+        if (!n || !tmp || doc.slots.indexOf(tmp) < 0) return;
+        var ex = S.players.filter(function (p) { return dn(p.name) === n; })[0];
+        if (!ex) { ex = { id: S.nid++, name: n, grade: grade, guest: true }; S.players.push(ex); }
+        map[tmp] = ex.id;
+      });
+    });
+    doc.slots = doc.slots.map(function (id) { return map[id] || id; });
+    doc.seeds = doc.seeds.map(function (id) { return map[id] || id; });
   }
   // 다시 추첨: 자리만 바꾼다. 경기 결과가 있으면 서버 규칙이 막는다
   function move(m) {
@@ -165,10 +183,11 @@ var Site = (function () {
     if (!frame || e.source !== frame.contentWindow) return;
     var m = e.data;
     if (m.type === 'ready') { loaded = true; sent = ''; sync(); }
-    if (m.type === 'bracket') work = work.then(function () { return add(m.bracket); });
+    if (m.type === 'bracket') work = work.then(function () { return add(m.bracket, m.guests); });
     if (m.type === 'redraw') move(m);
     if (m.type === 'score') score(m);
     if (m.type === 'dropBracket') drop(m.id);
+    if (m.type === 'image') showShot(m.url);
   });
 
   // 위 제목줄과 아래 메뉴 사이를 채우고, 스크롤은 틀 안에서 한다

@@ -176,11 +176,10 @@ function rankHead() {
 function rankView() {
   if (!ready) return '<div class="empty">랭킹을 불러오지 못했습니다.</div>';
   var C = calc(asOf || null);
-  var prev = C.prev ? C.prev.filter(function (id) { return !isOff(P(id)); }) : null;
   var rows = C.order.filter(function (id) { return !isOff(P(id)); }).slice(0, S.rankLimit || 41).map(function (id, i) { return { id: id, i: i }; });
   rows = sortRanks(rows, C).map(function (x) {
-    var id = x.id, i = x.i, p = P(id), s = C.st[id], n = s.w + s.l, pi = prev ? prev.indexOf(id) : -1;
-    return '<tr><td><b>' + (i + 1) + '</b>' + (pi > i ? ' <span class="up">▲' + (pi - i) + '</span>' : '') + '</td><td><span class="g">' + p.grade +
+    var id = x.id, i = x.i, p = P(id), s = C.st[id], n = s.w + s.l, d = rkMove(C, id, i);
+    return '<tr><td><b>' + (i + 1) + '</b>' + (d ? ' <span class="' + (d > 0 ? 'up">▲' + d : 'down">▼' + -d) + '</span>' : '') + '</td><td><span class="g">' + p.grade +
       '</span></td><td class="name">' + esc(dn(p.name)) + '</td><td>' + s.w + '</td><td>' + s.l + '</td><td>' + (n ? Math.round(s.w / n * 100) : '-') + '</td><td><b>' + s.pt + '</b></td></tr>';
   }).join('');
   return '<table>' + rankHead() + rows + '</table>';
@@ -386,6 +385,26 @@ function reviewView() {
   }).join('') + '<div class="sub warn" id="err"></div><button class="primary" data-act="commit">' + n + '건 저장</button><button class="x" data-act="discard">취소</button>';
 }
 
+// ---------- 캡쳐한 그림 ----------
+// 저장·공유는 기기에 맡긴다. 아이폰은 공유 창 하나에 '이미지 저장'과 복사가 함께 있다
+var shotUrl = '';
+function showShot(url) {
+  if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(url)) return;
+  shotUrl = url;
+  var box = $('shot');
+  if (!box) { box = document.createElement('div'); box.id = 'shot'; document.body.appendChild(box); }
+  var ios = window.webkit && webkit.messageHandlers.share, two = window.ANDROID && ANDROID.share;
+  box.innerHTML = '<div class="pic"><img alt="캡쳐한 그림" src="' + url + '"></div><div class="sub" id="shotNote" role="status">' + (ios || two ? '' : '그림을 길게 눌러 저장하세요') + '</div><div class="two">' +
+    '<button class="primary second" data-shot="close">닫기</button>' + (two ? '<button class="primary second" data-shot="save">저장</button><button class="primary" data-shot="share">공유</button>' : ios ? '<button class="primary" data-shot="share">저장·공유</button>' : '') + '</div>';
+  box.onclick = function (e) {
+    var b = e.target.closest('[data-shot]'), v = b && b.dataset.shot, b64 = shotUrl.split(',')[1];
+    if (v === 'close' || e.target === box) { box.remove(); shotUrl = ''; return; }
+    if (!v) return;
+    (two ? ANDROID.share(b64, v === 'save') : ios.postMessage(b64)).then(function (t) { if ($('shotNote')) $('shotNote').textContent = t || ''; },
+      function () { if ($('shotNote')) $('shotNote').textContent = v === 'save' ? '저장하지 못했습니다. 공유를 눌러 주세요.' : '공유 창을 열지 못했습니다.'; });
+  };
+}
+
 function tools() {
   if (SITE_PAGES[tab]) return '';
   if (tab === 'court') return '';
@@ -393,9 +412,10 @@ function tools() {
   if (tab === 'rank') {
     if (!ready) return '<button data-act="reload">다시 시도</button>';
     var dates = {}; S.matches.forEach(function (m) { dates[m.date] = 1; });
+    S.moves.forEach(function (m) { dates[m.date] = 1; });
     return '<select id="asOf" aria-label="기준일"><option value="">최신 랭킹 ▾</option>' + Object.keys(dates).sort().reverse().map(function (d) {
       return '<option' + (d === asOf ? ' selected' : '') + '>' + d + '</option>';
-    }).join('') + '</select><button data-act="reload">↻ 새로고침</button>';
+    }).join('') + '</select><button data-act="shot">📷 캡쳐</button><button data-act="reload">↻ 새로고침</button>';
   }
   if (tab === 'member') return ['재적', '게스트', '휴회', '탈회'].map(function (f) {
     return '<button data-act="filter" data-v="' + f + '" class="' + (f === filter ? 'on' : '') + '">' + f + '</button>';
@@ -616,6 +636,10 @@ var actions = {
     else rankSort = { c: v, d: v === 'rank' || v === 'grade' || v === 'name' ? 1 : -1 };
   },
   reload: function () { load(); Site.reload(); },
+  shot: function () {
+    var ds = calc(asOf || null).dates;
+    try { showShot(capTable(document.querySelector('#main table'), '🎾 해단모 랭킹 · ' + (asOf || ds[ds.length - 1] || td()) + ' 기준')); } catch (e) { $('status').textContent = '캡쳐하지 못했습니다.'; }
+  },
   filter: function (v) { filter = v; },
   year: function (v) { year += +v; form = null; },
   month: function (v) { month += +v; if (month < 1) { month = 12; year--; } if (month > 12) { month = 1; year++; } },
@@ -732,7 +756,7 @@ function refreshAll() {
   Promise.all(jobs).then(finish, finish);
 }
 addEventListener('touchstart', function (e) {
-  pullFrom = e.touches.length === 1 && scrollY <= 0 && !e.target.closest('input,textarea,select,header,nav') ? e.touches[0] : null;
+  pullFrom = e.touches.length === 1 && scrollY <= 0 && !e.target.closest('input,textarea,select,header,nav,#shot') ? e.touches[0] : null;
 }, { passive: true });
 addEventListener('touchmove', function (e) {
   if (!pullFrom) return;
