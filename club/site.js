@@ -25,8 +25,10 @@ var Site = (function () {
     function n(v) { return Number(v) || 0; }
     function map(o, f) { var r = {}; Object.keys(o || {}).forEach(function (k) { if (/^\d-\d$/.test(k)) r[k] = f(o[k]); }); return r; }
     if (!b || !Array.isArray(b.slots) || !Array.isArray(b.seeds)) return null;
-    return { id: n(b.id), name: String(b.name || ''), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', fmt: n(b.fmt), at: n(b.at),
+    var r = { id: n(b.id), name: String(b.name || ''), date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '', fmt: n(b.fmt), at: n(b.at),
       slots: b.slots.map(n), seeds: b.seeds.map(n), res: map(b.res, n), sc: map(b.sc, String), mids: map(b.mids, n) };
+    if (n(b.lock)) r.lock = 1;   // 추첨 잠금. 잠기지 않았으면 칸을 두지 않는다(만들 때 서버 규칙이 모르는 칸을 막는다)
+    return r;
   }
   async function loadBrackets() {
     try {
@@ -80,18 +82,18 @@ var Site = (function () {
     doc.slots = doc.slots.map(function (id) { return map[id] || id; });
     doc.seeds = doc.seeds.map(function (id) { return map[id] || id; });
   }
-  // 한 가지만 고친다. slots: 다시 추첨(경기 결과가 있으면 서버 규칙이 막는다), name: 이름 바꾸기(관리자만, 서버 규칙도 같다)
+  // 한 가지만 고친다. slots: 다시 추첨(경기 결과가 있으면 서버 규칙이 막는다), name: 이름 바꾸기, lock: 추첨 잠금(둘은 관리자만, 서버 규칙도 같다)
   function patch(m, field) {
     var b = clean(m.bracket);
-    if (!b || !(field === 'name' ? canDrop() : canMake())) return;
+    if (!b || !(field === 'slots' ? canMake() : canDrop())) return;
     if (field === 'name' && !(b.name = b.name.trim().slice(0, 60))) return;
-    var change = {}; change[field] = b[field];
+    var change = {}; change[field] = field === 'lock' ? (b.lock ? 1 : 0) : b[field];
     saving++;
     document.getElementById('status').textContent = '저장 중…';
     work = work.then(async function () {
       var bad = false;
       try {
-        if (!times[b.id]) throw new Error();
+        if (!times[b.id] || (field === 'slots' && brackets.some(function (x) { return x.id === b.id && x.lock; }))) throw new Error();
         var r = await Auth.api('brackets/' + b.id + '?updateMask.fieldPaths=' + field + '&currentDocument.updateTime=' + encodeURIComponent(times[b.id]), 'PATCH', { fields: write(change).mapValue.fields });
         if (!r.ok) throw new Error();
         times[b.id] = (await r.json()).updateTime;
@@ -188,6 +190,7 @@ var Site = (function () {
     if (m.type === 'bracket') work = work.then(function () { return add(m.bracket, m.guests); });
     if (m.type === 'redraw') patch(m, 'slots');
     if (m.type === 'rename') patch(m, 'name');
+    if (m.type === 'lock') patch(m, 'lock');
     if (m.type === 'score') score(m);
     if (m.type === 'dropBracket') drop(m.id);
     if (m.type === 'image') showShot(m.url);

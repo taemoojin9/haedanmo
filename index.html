@@ -364,7 +364,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
       h+='<div class="card"><b>새 대진표 (16강 토너먼트 · 시드 4명)</b><div class="mu" style="margin:2px 0 4px">임원·관리자가 만들 수 있고, 승자 입력과 삭제는 관리자만 할 수 있습니다.</div><div class="row"><div><label>대회 이름</label><input id="tn_n" value="'+esc(trNm)+'" placeholder="예: 12월 정기 대회"></div><div><label>날짜</label><input type="date" id="tn_d" value="'+dt+'"></div></div><label>참가자 (8~16명, 시드는 랭킹 상위 4명: 1번 시드 1번 자리, 2번 시드 16번 자리, 4번 시드 8번 자리, 3번 시드 9번 자리. 게스트는 목록 맨 아래에 \'게\'로 있고, 시드·랭킹·입상 점수에서 빠집니다) <span id="trc">'+trSel.length+'명 선택</span></label><div id="tpl" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;max-height:260px;overflow-y:auto;padding:6px;border:1px solid var(--ln);border-radius:8px">'+chk+'</div><div style="margin-top:8px"><button class="btn sm" onclick="selPlayers(16)">상위 16명 선택</button> <button class="btn sm" onclick="selPlayers(0)">전체 해제</button></div><label>새 게스트 (목록에 없는 사람. 쉼표로 구분, 등급은 홍길동(A)처럼 괄호로, 없으면 B)</label><input id="tn_g" value="'+esc(trGs)+'" placeholder="예: 홍길동(A), 김철수"><button class="btn" onclick="mkBr()">대진표 만들기</button><div class="msg '+(trErr?'e':'')+'">'+trMsg+'</div></div>'}
     if(!brsL.length)h+='<div class="card"><span class="mu">만든 대진표가 없습니다.</span></div>';
     else{h+='<div class="card"><label>대진표 선택</label><select onchange="trId=+this.value;draw()">'+brsL.map(function(b){return '<option value="'+b.id+'"'+(b.id==cur.id?' selected':'')+'>'+esc(b.name)+' · '+b.date+'</option>'}).join('')+'</select></div>'+
-      '<div class="card">'+brNmHtml(cur)+'<div style="margin-bottom:8px"><b>'+esc(cur.name)+'</b> <span class="mu">'+cur.date+' · 시드 '+cur.seeds.map(function(id,i){return (i+1)+' '+(P(id)?esc(dn(P(id).name)):'?')}).join(' · ')+'</span></div>'+(brCanRe(cur)?'<div style="margin-bottom:10px"><button class="btn sm" style="padding:11px 16px" onclick="reBr('+cur.id+')">'+(brRe==cur.id?'한 번 더 누르면 자리를 다시 섞습니다':'다시 추첨')+'</button> <span class="mu">'+(brNote&&brNote.id==cur.id?brNote.t:'시드는 그대로, 나머지 자리만 바뀝니다.')+'</span></div>':'')+brHtml(cur)+(brCan()?'<p class="mu">이름 옆에 두 사람의 스코어를 넣으면 이긴 사람이 다음 칸으로 올라가고 경기 기록에 자동으로 들어갑니다. 16강에서 진 사람은 아래 패자조로 갑니다. 4게임인지 6게임인지는 스코어를 보고 정합니다(큰 쪽이 6 이상이면 6게임). 우승 10점, 준우승 5점, 패자조 우승 2점은 결과가 나오면 자동으로 더해집니다. 스코어를 모두 지우면 취소됩니다. 스코어 없이 이름만 눌러도 됩니다.</p>':'')+(canW||window.CAN_DROP?'<button class="btn sm d" onclick="delBr('+cur.id+')">'+(brDel==cur.id?'한 번 더 누르면 삭제됩니다':'대진표 삭제')+'</button>':'')+'</div>'}
+      '<div class="card">'+brNmHtml(cur)+'<div style="margin-bottom:8px"><b>'+esc(cur.name)+'</b> <span class="mu">'+cur.date+' · 시드 '+cur.seeds.map(function(id,i){return (i+1)+' '+(P(id)?esc(dn(P(id).name)):'?')}).join(' · ')+'</span></div>'+brReHtml(cur)+brHtml(cur)+(brCan()?'<p class="mu">이름 옆에 두 사람의 스코어를 넣으면 이긴 사람이 다음 칸으로 올라가고 경기 기록에 자동으로 들어갑니다. 16강에서 진 사람은 아래 패자조로 갑니다. 4게임인지 6게임인지는 스코어를 보고 정합니다(큰 쪽이 6 이상이면 6게임). 우승 10점, 준우승 5점, 패자조 우승 2점은 결과가 나오면 자동으로 더해집니다. 스코어를 모두 지우면 취소됩니다. 스코어 없이 이름만 눌러도 됩니다.</p>':'')+(canW||window.CAN_DROP?'<button class="btn sm d" onclick="delBr('+cur.id+')">'+(brDel==cur.id?'한 번 더 누르면 삭제됩니다':'대진표 삭제')+'</button>':'')+'</div>'}
   }
   if(tab=='per'){
     var pp=perP&&P(perP)?+perP:0;
@@ -654,6 +654,7 @@ function brAdd(b){S.brs.push(b);save()}
 function brSave(b){save()}
 function brMove(b){save()}
 function brRename(b){save()}
+function brLock(b){save()}
 function brRemove(id){S.brs=S.brs.filter(function(b){return b.id!=id})}
 function sh(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 // 칸 번호: 0~3은 본선(16강~결승), 5~7은 패자조(8강~결승). 패자조에는 16강에서 실제로 진 사람만 간다(부전승으로 올라간 사람은 빠진다)
@@ -724,7 +725,14 @@ function brGuestParse(txt,ids){var old=[],add=[],seen={},err='';
   return{old:old,add:add,err:err}}
 function brGuestUndo(list){list.forEach(function(g){var i=S.players.indexOf(g);if(i>=0)S.players.splice(i,1)});if(list.length&&S.nid>list[0].id)S.nid=list[0].id}
 function brPlayed(b){return Object.keys(b.res).length>0}
-function brCanRe(b){return (brCan()||canMake())&&!brPlayed(b)}
+function brCanRe(b){return (brCan()||canMake())&&!brPlayed(b)&&!b.lock}
+// 추첨 잠그기: 관리자만 잠그고 푼다. 잠긴 동안에는 관리자도 먼저 풀어야 다시 추첨할 수 있다
+function brReHtml(b){if(!(brCan()||canMake())||brPlayed(b))return '';
+  var n=brNote&&brNote.id==b.id?brNote.t:'',st=' style="padding:11px 16px" ';
+  return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px">'+(b.lock?'<b style="font-size:13px">🔒 추첨이 잠겨 있습니다</b>':'<button class="btn sm"'+st+'onclick="reBr('+b.id+')">'+(brRe==b.id?'한 번 더 누르면 자리를 다시 섞습니다':'다시 추첨')+'</button>')+
+    (brCanNm()?'<button class="btn sm"'+st+'onclick="lockBr('+b.id+')">'+(b.lock?'잠금 풀기':'🔒 추첨 잠그기')+'</button>':'')+
+    '<span class="mu">'+(n||(b.lock?(brCanNm()?'':'관리자만 풀 수 있습니다.'):'시드는 그대로, 나머지 자리만 바뀝니다.'))+'</span></div>'}
+function lockBr(id){var b=brList().find(function(x){return x.id==id});if(!b||!brCanNm())return;b.lock=b.lock?0:1;brRe=null;brNote=null;brLock(b);draw()}
 // 다시 추첨: 시드와 부전승 칸은 두고 나머지 사람만 다시 섞는다. 경기 결과가 하나라도 있으면 안 된다
 function reBr(id){var b=brList().find(function(x){return x.id==id});if(!b||!brCanRe(b))return draw();
   if(brRe!=id){brRe=id;brNote=null;return draw()}
@@ -812,7 +820,9 @@ var REF=null,REFB=null,BR=[],mode='local',lastJ='',tm=null,canW=false,ready=fals
 function typing(){var a=document.activeElement;return !!((a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))}
 function brClean(b){function n(v){return Number(v)||0}function map(o,f){var r={};Object.keys(o||{}).forEach(function(k){if(/^\d-\d$/.test(k))r[k]=f(o[k])});return r}
   if(!b||!Array.isArray(b.slots)||!Array.isArray(b.seeds))return null;
-  return{id:n(b.id),name:String(b.name||''),date:/^\d{4}-\d{2}-\d{2}$/.test(b.date)?b.date:'',fmt:n(b.fmt),at:n(b.at),slots:b.slots.map(n),seeds:b.seeds.map(n),res:map(b.res,n),sc:map(b.sc,String),mids:map(b.mids,n)}}
+  var r={id:n(b.id),name:String(b.name||''),date:/^\d{4}-\d{2}-\d{2}$/.test(b.date)?b.date:'',fmt:n(b.fmt),at:n(b.at),slots:b.slots.map(n),seeds:b.seeds.map(n),res:map(b.res,n),sc:map(b.sc,String),mids:map(b.mids,n)};
+  if(n(b.lock))r.lock=1;   // 추첨 잠금. 잠기지 않았으면 칸을 두지 않는다(만들 때 서버 규칙이 모르는 칸을 막는다)
+  return r}
 function brList(){return BR}
 function newBrId(){return Date.now()*100+Math.floor(Math.random()*100)}
 function brWrite(b){if(!REFB)return;REFB.doc(String(b.id)).set(b).catch(function(e){stat('대진표 저장 실패: '+(e&&e.code||''))})}
@@ -820,6 +830,7 @@ function brAdd(b){b.at=Date.now();BR.push(b);brWrite(b)}
 function brSave(b){if(canW)brWrite(b);save()}
 function brMove(b){if(!REFB)return;REFB.doc(String(b.id)).update({slots:b.slots}).catch(function(e){brNote={id:b.id,t:'저장하지 못했습니다. 다시 해 주세요.'};draw()})}
 function brRename(b){if(!canW||!REFB)return;REFB.doc(String(b.id)).update({name:b.name}).catch(function(e){brNm={id:b.id,e:'이름을 저장하지 못했습니다. 다시 해 주세요.'};draw()})}
+function brLock(b){if(!canW||!REFB)return;REFB.doc(String(b.id)).update({lock:b.lock}).catch(function(e){b.lock=b.lock?0:1;brNote={id:b.id,t:'저장하지 못했습니다. 다시 해 주세요.'};draw()})}
 function brRemove(id){BR=BR.filter(function(x){return x.id!=id});if(canW&&REFB)REFB.doc(String(id)).delete().catch(function(e){stat('삭제 실패: '+(e&&e.code||''))})}
 function migBrs(){if(!canW||!REFB||mode!='sync'||!S.brs||!S.brs.length)return;S.brs.forEach(function(x){brWrite(x)});S.brs=[];save()}
 var ADMINS=['taemoojin9@gmail.com'];
