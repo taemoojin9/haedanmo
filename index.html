@@ -200,14 +200,14 @@ function dn(n){return String(n).trim().replace(/[.\u00b7']+$/,'').trim()} functi
 function gt(g){return '<span class="g g'+g+'">'+g+'</span>'}
 function sorted(){return S.matches.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id})}
 function calc(asOf){var ev0=asOf||td(),cut=(S.seasons||[SEASON]).filter(function(d){return d<=ev0}).sort().pop()||'';
-  var order=S.players.filter(function(p){return !p.guest}).map(function(p){return p.id}),st={},streak={},promo={},info={},proL=[],snap={},cur=null,init=null;
+  var order=S.players.filter(function(p){return !p.guest}).map(function(p){return p.id}),st={},streak={},promo={},info={},proL=[],snap={},cur=null,init=null,chg={};
   // 휴회·탈회자는 순위에서 빼고 센다. 마지막에는 현재 회원 맨 아래로 내린다(휴회, 탈회 차례)
   var off={};S.players.forEach(function(p){if(isOff(p))off[p.id]=p.status=='휴회'?1:2});
   function rkOf(id){var n=0;for(var i=0;i<order.length&&order[i]!=id;i++)if(!off[order[i]])n++;return n+1}
   init=order.slice();S.players.forEach(function(p){st[p.id]={w:0,l:0,pt:0,b:0}});S.adj.forEach(function(a){if((!asOf||a.date<=asOf)&&(!cut||a.date>=cut)&&st[a.p]){st[a.p].pt+=a.pts;st[a.p].b+=a.pts}});
   evs().filter(function(m){return !asOf||m.date<=asOf}).forEach(function(m){
-    if(cur!==null&&m.date!==cur)snap[cur]=order.slice();cur=m.date;
-    if(m.mv){var i0=order.indexOf(m.p);if(i0>=0){info[m.id]={from:rkOf(m.p)};order.splice(i0,1);order.splice(Math.min(Math.max(m.to-1,0),order.length),0,m.p);info[m.id].to=rkOf(m.p)}return}
+    if(cur!==null&&m.date!==cur){snap[cur]=order.slice();chg={}}cur=m.date;
+    if(m.mv){var i0=order.indexOf(m.p);if(i0>=0){info[m.id]={from:rkOf(m.p)};order.splice(i0,1);order.splice(Math.min(Math.max(m.to-1,0),order.length),0,m.p);info[m.id].to=rkOf(m.p);var dv=info[m.id].from-info[m.id].to;if(dv)chg[m.p]=dv}return}
     var L=P(m.l),W=P(m.w);if(!L||!W)return;
     var inS=!cut||m.date>=cut;if(inS){st[m.w].w++;st[m.l].l++}
     var gw=m.gw||W.guest,gl=m.gl||L.guest,pw=gw?0:BASE[m.lg||L.grade]+(m.fmt==6?1:0),pl=gl?0:1;
@@ -217,10 +217,14 @@ function calc(asOf){var ev0=asOf||td(),cut=(S.seasons||[SEASON]).filter(function
     if(s&&s.w==m.w)s.c++;else streak[k]=s={w:m.w,c:1};s.mid=m.id;
     if(iw<il){if(s.c>1)s.c=1;return}
     if(s.c>=2){order.splice(iw,1);order.splice(il,0,m.w);promo[m.id]=dn(W.name)+' ↑ '+dn(L.name)+' 위로 승급 ('+rkOf(m.w)+'위)';info[m.id].pr=1;proL.push({d:m.date,w:dn(W.name),l:dn(L.name)});
-      streak[k]=null}
+      chg[m.w]=1;streak[k]=null}
   });
-  if(cur!==null)snap[cur]=order.slice();Object.keys(streak).forEach(function(k){var q=streak[k];if(!q)return;var a=k.split('-').map(Number),lo2=a[0]==q.w?a[1]:a[0],iw2=order.indexOf(q.w),il2=order.indexOf(lo2);if(il2>=0&&iw2>il2&&info[q.mid])info[q.mid].pd=1});var ds=Object.keys(snap).sort(),prev=ds.length>1?snap[ds[ds.length-2]]:(ds.length==1?init:null);return{order:[0,1,2].reduce(function(a,g){return a.concat(order.filter(function(id){return (off[id]||0)==g}))},[]),raw:order,st:st,promo:promo,info:info,snap:snap,dates:ds,init:init,prev:prev,proL:proL,reset:!!cut}
+  if(cur!==null)snap[cur]=order.slice();Object.keys(streak).forEach(function(k){var q=streak[k];if(!q)return;var a=k.split('-').map(Number),lo2=a[0]==q.w?a[1]:a[0],iw2=order.indexOf(q.w),il2=order.indexOf(lo2);if(il2>=0&&iw2>il2&&info[q.mid])info[q.mid].pd=1});var ds=Object.keys(snap).sort(),prev=ds.length>1?snap[ds[ds.length-2]]:(ds.length==1?init:null);return{order:[0,1,2].reduce(function(a,g){return a.concat(order.filter(function(id){return (off[id]||0)==g}))},[]),raw:order,st:st,promo:promo,info:info,snap:snap,dates:ds,init:init,prev:prev,proL:proL,chg:chg,reset:!!cut}
 }
+// 직전 기록일과 견준 순위 변동(+ 상승, - 하락). 이겨서 오른 사람과 순위 조정을 받은 사람만 센다.
+// 남의 승급에 밀려 내려가거나 남이 조정으로 내려가 저절로 올라간 것은 0
+function rkMove(C,id,i){var pi=C.prev?C.prev.filter(function(x){return !isOff(P(x))}).indexOf(id):-1,d=pi<0?0:pi-i;return d*(C.chg[id]||0)>0?d:0}
+function mvTag(d,dark){return d?' <span style="font-size:10px;font-weight:700;color:'+(d>0?'#d00">▲'+d:(dark?'#6db8ff':'#1e88e5')+'">▼'+-d)+'</span>':''}
 function optsAll(order,sel){var ao=order.filter(function(id){return !isOff(P(id))}),so=ao.concat(order.filter(function(id){return P(id).status=='휴회'}),order.filter(function(id){return P(id).status=='탈회'}));return '<option value="">선택</option>'+so.map(function(id){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(isOff(p)?p.status+' ':(ao.indexOf(id)+1)+'위 ')+esc(dn(p.name))+' ('+p.grade+')</option>'}).join('')} function opts(order,sel){var ao=order.filter(function(id){return !isOff(P(id))});return '<option value="">선택</option>'+ao.map(function(id,i){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(i+1)+'위 '+esc(dn(p.name))+' ('+p.grade+')</option>'}).join('')}
 function offList(){var off=S.players.filter(function(p){return !p.guest&&isOff(p)});if(!off.length)return '';
   return '<div class="card wrap"><b>휴회·탈회 회원</b> <span class="mu">랭킹 없음 · 현재 회원 맨 아래로 내려가고, 복귀하면 꼴찌부터 다시 시작합니다</span><table><tr><th>이름</th><th>등급</th><th>상태</th></tr>'+off.map(function(p){return '<tr><td class="l">'+esc(dn(p.name))+'</td><td>'+gt(p.grade)+'</td><td>'+esc(p.status)+'</td></tr>'}).join('')+'</table></div>'}
@@ -324,7 +328,7 @@ function view(){if(!ready&&tab!='intro')return '<div class="card mu">불러오�
   if(tab=='log'){
     var ms=evs(),d='',n=0,no={},cn={};ms.forEach(function(m){if(m.mv)return;cn[m.date]=(cn[m.date]||0)+1;no[m.id]=cn[m.date]});if(logRev)ms.reverse();h='<div class="card"><div style="text-align:right;margin-bottom:6px"><button class="btn sm" onclick="logRev=!logRev;draw()">'+(logRev?'↓ 오래된 순으로':'↑ 최신 순으로')+'</button></div>';
     if(!ms.length)h+='<span class="mu">기록된 경기가 없습니다.</span>';
-    ms.forEach(function(m){if(m.date!=d){d=m.date;n=0;h+='<div class="date">'+d+'</div>'+daySum(C,d)}n++;if(m.mv){var fi=(C.info[m.id]||{}).from;h+='<div class="m"><span class="n" style="width:auto">순위 조정</span><span class="p"><b>'+pn(m.p)+'</b> '+(fi?fi+'위 → ':'→ ')+((C.info[m.id]||{}).to||m.to)+'위</span>'+(canW?'<button class="btn sm d" onclick="delV('+m.id+')">삭제</button>':'')+'</div>';return}
+    ms.forEach(function(m){if(m.date!=d){d=m.date;n=0;h+='<div class="date">'+d+'</div>'+daySum(C,d)}n++;if(m.mv){var fi=(C.info[m.id]||{}).from;h+='<div class="m"><span class="n" style="width:auto">순위 조정</span><span class="p"><b>'+pn(m.p)+'</b> '+(fi?fi+'위 → ':'→ ')+((C.info[m.id]||{}).to||m.to)+'위'+(fi?mvTag(fi-C.info[m.id].to):'')+'</span>'+(canW?'<button class="btn sm d" onclick="delV('+m.id+')">삭제</button>':'')+'</div>';return}
       h+='<div class="m"><span class="n">'+no[m.id]+'경기</span><span class="p"><span class="w">'+pn(m.w)+'</span> <span class="mu">승 <b class="w">+'+((C.info[m.id]||{}).pw||0)+'</b></span> · <span class="ls">'+pn(m.l)+'</span> <span class="mu">+'+((C.info[m.id]||{}).pl||0)+'</span> <span class="mu">'+m.fmt+'게임'+(m.score?' · '+esc(m.score):'')+'</span></span>'+(canW?'<button class="btn sm d" onclick="delM('+m.id+')">삭제</button>':'')+''+(C.promo[m.id]?'<div class="pro">'+esc(C.promo[m.id])+'</div>':'')+'</div>'});
     h+='</div>'
   }
@@ -473,12 +477,12 @@ function gp(tok,mk){if(!tok)return 0;var m=tok.match(/^(.+?)[(（]([SABCsabc])[)
 function gtab(){var g=S.players.filter(function(p){return p.guest});if(!g.length)return '';return '<div class="card wrap"><b>게스트</b> <span class="mu">랭킹 밖 선수 · 경기 입력에서 선택 가능 · 회원으로 전환해도 게스트 시절 경기는 승급·점수에 반영되지 않습니다</span><table><tr><th>이름</th><th>등급</th><th></th></tr>'+g.map(function(p){return '<tr><td class="l"><input value="'+esc(dn(p.name))+'" style="width:100px" onchange="setN('+p.id+',this.value)"></td><td><select style="width:60px" onchange="setG('+p.id+',this.value)">'+['S','A','B','C'].map(function(x){return '<option'+(x==p.grade?' selected':'')+'>'+x+'</option>'}).join('')+'</select></td><td><button class="btn sm" onclick="convertGuest('+p.id+')">회원 전환</button> <button class="btn sm d" onclick="delP('+p.id+')">삭제</button></td></tr>'}).join('')+'</table></div>'}
 function allDates(){var o={};S.matches.forEach(function(m){o[m.date]=1});S.moves.forEach(function(v){o[v.date]=1});return Object.keys(o).sort().reverse()}
 function dopts(sel,ds){return ds.map(function(d){return '<option value="'+d+'"'+(sel==d?' selected':'')+'>'+d+'</option>'}).join('')}
-function rkCell(C,id,i){var pi=C.prev?C.prev.filter(function(x){return !isOff(P(x))}).indexOf(id):-1;if(pi<0||pi<=i)return i+1;var d=pi-i;return (i+1)+' <span style="font-size:10px;font-weight:700;color:#d00">▲'+d+'</span>'}
+function rkCell(C,id,i){return (i+1)+mvTag(rkMove(C,id,i),1)}   // 순위 칸은 늘 검은 바탕
 function daySum(C,d){var ag={},ml=S.matches.filter(function(m){return m.date==d});if(!ml.length)return '';
   var add=function(id,w,l,p){var o=ag[id]||(ag[id]={id:id,g:0,w:0,l:0,p:0});o.g++;o.w+=w;o.l+=l;o.p+=p};
   ml.forEach(function(m){var f=C.info[m.id]||{pw:0,pl:1};add(m.w,1,0,f.pw);add(m.l,0,1,f.pl)});
   var ar=Object.keys(ag).map(function(k){return ag[k]}).sort(function(a,b){return b.w-a.w||a.l-b.l||b.p-a.p}),cid='cd'+d;
-  return '<div id="'+cid+'" class="card wrap" style="margin:4px 0 8px"><div style="margin-bottom:4px"><b>🎾 시합결과 · '+d+'</b> <span class="mu">'+ml.length+'경기 · '+ar.length+'명</span></div><table class="ds"><tr><th>현재순위</th><th>이름</th><th>경기</th><th>승</th><th>패</th><th>득점</th></tr>'+ar.map(function(o){return '<tr><td>'+rk(C,o.id)+'</td><td class="l"><button class="pname" title="누르면 이 사람 경기가 팝업으로 뜹니다" onclick="dayPop(this,'+o.id+',\''+d+'\')">'+pn(o.id)+'</button></td><td>'+o.g+'</td><td class="w">'+o.w+'</td><td class="ls">'+o.l+'</td><td><b>'+o.p+'</b></td></tr>'}).join('')+'</table></div>'}
+  return '<div id="'+cid+'" class="card wrap" style="margin:4px 0 8px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><div class="capt" style="flex:1;min-width:0"><b>🎾 시합결과 · '+d+'</b> <span class="mu">'+ml.length+'경기 · '+ar.length+'명</span></div>'+capBtn('cap(\''+cid+'\')')+'</div><table class="ds"><tr><th>현재순위</th><th>이름</th><th>경기</th><th>승</th><th>패</th><th>득점</th></tr>'+ar.map(function(o){return '<tr><td>'+rk(C,o.id)+'</td><td class="l"><button class="pname" title="누르면 이 사람 경기가 팝업으로 뜹니다" onclick="dayPop(this,'+o.id+',\''+d+'\')">'+pn(o.id)+'</button></td><td>'+o.g+'</td><td class="w">'+o.w+'</td><td class="ls">'+o.l+'</td><td><b>'+o.p+'</b></td></tr>'}).join('')+'</table></div>'}
 function dayPop(el,id,d){var old=document.getElementById('daypop');if(old){var same=old.dataset.k==id+'|'+d;old.remove();if(same)return}
   var C=calc(),ml=S.matches.filter(function(m){return m.date==d&&(m.w==id||m.l==id)}),w=0,l=0,pt=0;
   ml=ml.filter(function(m){return m.w==id}).concat(ml.filter(function(m){return m.w!=id}));
@@ -493,7 +497,7 @@ function dayPop(el,id,d){var old=document.getElementById('daypop');if(old){var s
   var y=r.top+window.scrollY-ph-8;if(y<window.scrollY+8)y=r.bottom+window.scrollY+8;
   p.style.left=x+'px';p.style.top=y+'px';
   setTimeout(function(){document.addEventListener('click',function h(e){if(!p.contains(e.target)){p.remove();document.removeEventListener('click',h)}})},0)}
-function rkTd(C,id,i){var pi=C.prev?C.prev.filter(function(x){return !isOff(P(x))}).indexOf(id):-1;return pi>i?' style="background:#ffeb00;color:#000"':''}
+function rkTd(C,id,i){return rkMove(C,id,i)>0?' style="background:#ffeb00;color:#000"':''}
 function fnote(C){var ld=C.dates[C.dates.length-1],it=C.proL.filter(function(x){return x.d==ld});if(!it.length)return '';return '<div style="font-size:12px;font-weight:600;margin:6px 2px 0">'+it.map(function(x){return '*'+esc(x.w)+' '+esc(x.l)+' 2승'}).join('<br>')+'</div>'}
 function rankGraph(C,id){
   var pts=[],r0=C.init.indexOf(id)+1;if(r0>0)pts.push({l:'시작',r:r0});
@@ -516,64 +520,76 @@ function ovm(t){var e=document.getElementById('ovm');if(e)e.textContent=t}
 function d2b(u){var a=u.split(','),b=atob(a[1]),n=b.length,x=new Uint8Array(n);while(n--)x[n]=b.charCodeAt(n);return new Blob([x],{type:'image/png'})}
 function showImg(u){capUrl=u;var sh=!!(navigator.share&&window.File);ovl('<div style="font-size:13px;margin-bottom:8px">이미지를 길게 눌러(PC는 우클릭) 저장하거나 복사하세요</div><div><button class="btn" onclick="cpImg()">복사</button> '+(sh?'<button class="btn" onclick="shImg()">공유·저장</button> ':'')+'<button class="btn" onclick="closeO()">닫기</button></div><div id="ovm" style="min-height:20px;margin:6px 0;font-size:13px"></div><img src="'+u+'" style="max-width:100%;border-radius:8px">')}
 function cpImg(){try{navigator.clipboard.write([new ClipboardItem({'image/png':d2b(capUrl)})]).then(function(){ovm('복사했습니다.')},function(){ovm('복사가 막혀 있습니다. 이미지를 길게 눌러 저장하세요.')})}catch(e){ovm('복사가 막혀 있습니다. 이미지를 길게 눌러 저장하세요.')}}
-function shImg(){try{var f=new File([d2b(capUrl)],'haedanmo-ranking.png',{type:'image/png'});navigator.share({files:[f]}).catch(function(){ovm('공유가 취소되었거나 막혀 있습니다. 이미지를 길게 눌러 저장하세요.')})}catch(e){ovm('공유가 막혀 있습니다. 이미지를 길게 눌러 저장하세요.')}}
+function shImg(){try{var f=new File([d2b(capUrl)],'haedanmo.png',{type:'image/png'});navigator.share({files:[f]}).catch(function(){ovm('공유가 취소되었거나 막혀 있습니다. 이미지를 길게 눌러 저장하세요.')})}catch(e){ovm('공유가 막혀 있습니다. 이미지를 길게 눌러 저장하세요.')}}
+function capBtn(js){return '<button class="btn sm" style="flex:none;padding:8px 12px" onclick="'+js+'">📷 캡쳐</button>'}
 function cap(id){var el=document.getElementById(id);if(!el)return;
-  ovl('<div style="padding:40px 0">이미지를 만드는 중…</div>');
-  /* 외부 라이브러리(html2canvas/CDN)에 의존하지 않고 표를 캔버스에 직접 그린다.
-     CDN 차단·오프라인·iOS 사파리에서도 동작하도록 하기 위함. */
-  setTimeout(function(){try{
-    var table=el.querySelector('table');if(!table)throw new Error('no table');
-    var rows=table.rows,titleEl=el.querySelector('div');
-    var title=titleEl?titleEl.textContent.trim() :'해단모';
-    var W=Math.max(Math.min(el.clientWidth||360,820),320),pad=8,tw=W-pad*2;
-    var headH=26,rowH=22,titleH=30,H=titleH+headH+rowH*(rows.length-1)+pad;
-    var cols=[],sum=0,i,j;
-    for(j=0;j<rows[0].cells.length;j++){var cw=rows[0].cells[j].offsetWidth||40;cols.push(cw);sum+=cw}
-    cols=cols.map(function(c){return tw*c/sum});
-    var scale=Math.min(2,window.devicePixelRatio||1);
-    if(H*scale>12000)scale=12000/H;
-    var cv=document.createElement('canvas');cv.width=Math.round(W*scale);cv.height=Math.round(H*scale);
-    var x=cv.getContext('2d');x.scale(scale,scale);
-    var cs=getComputedStyle(document.body);
-    x.fillStyle=cs.backgroundColor||'#fff';x.fillRect(0,0,W,H);
-    x.fillStyle=cs.color||'#000';x.font='700 15px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
-    x.textBaseline='middle';x.textAlign='left';x.fillText(title,pad+2,titleH/2);
-    var y=titleH;
-    for(i=0;i<rows.length;i++){
-      var rh=i==0?headH:rowH,cx=pad;
-      for(j=0;j<rows[i].cells.length;j++){
-        var cell=rows[i].cells[j],txt=cell.textContent.trim();
-        var ccs=getComputedStyle(cell),cbg=ccs.backgroundColor;
-        /* 셀 배경색(랭킹 상승 시 노란 강조 등)과 글자색을 화면 그대로 반영 */
-        if(cbg&&cbg!='transparent'&&cbg!='rgba(0, 0, 0, 0)'){x.fillStyle=cbg;x.fillRect(cx,y,cols[j],rh)}
-        else if(i==0||j==0){x.fillStyle='#000';x.fillRect(cx,y,cols[j],rh)}
-        x.fillStyle=ccs.color||cs.color||'#000';
-        x.font=(i==0||j==0?'700 ':'')+'12px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
-        var up=txt.indexOf('▲');
-        if(up>0){
-          /* "3 ▲2" 형태: 순위 숫자는 셀 색상, 상승 표시는 빨간색으로 */
-          var main=txt.slice(0,up).trim(),sub=txt.slice(up);
-          var mw=x.measureText(main+' ').width;
-          x.font='700 10px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
-          var sw2=x.measureText(sub).width,tx0=cx+(cols[j]-mw-sw2)/2;
-          x.font=(i==0||j==0?'700 ':'')+'12px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
-          x.textAlign='left';x.fillText(main+' ',tx0,y+rh/2+0.5);
-          x.font='700 10px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
-          x.fillStyle='#d00';x.fillText(sub,tx0+mw,y+rh/2+0.5);
-        }else{
-          x.textAlign='center';
-          x.fillText(txt,cx+cols[j]/2,y+rh/2+0.5,cols[j]-4);
-        }
-        x.strokeStyle='rgba(128,128,128,.55)';x.lineWidth=0.5;
-        x.strokeRect(cx+0.25,y+0.25,cols[j]-0.5,rh-0.5);
-        cx+=cols[j];
-      }
-      y+=rh;
+  var t=el.querySelector('.capt')||el.querySelector('div');capRun(function(){return capTable(el.querySelector('table'),t?t.textContent.trim():'해단모')})}
+function capBr(id,r0){var b=brList().find(function(x){return x.id==id});if(b)capRun(function(){return capDraw(b,r0)})}
+function capRun(make){ovl('<div style="padding:40px 0">이미지를 만드는 중…</div>');
+  setTimeout(function(){try{showImg(make())}catch(e){
+    ovl('<div style="padding:40px 0">캡쳐에 실패했습니다.<br><span style="font-size:12px;opacity:.7">'+esc(e&&e.message?e.message:e)+'</span><br><button class="btn" onclick="closeO()">닫기</button></div>')}},30)}
+/* 외부 라이브러리(html2canvas/CDN)에 의존하지 않고 캔버스에 직접 그린다.
+   CDN 차단·오프라인·iOS 사파리에서도 동작하도록 하기 위함. */
+function capFont(px,bold){return (bold?'700 ':'')+px+'px -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif'}
+function capCanvas(W,H){var k=Math.min(3,Math.max(2,window.devicePixelRatio||1));if(H*k>12000)k=12000/H;
+  var cv=document.createElement('canvas');cv.width=Math.round(W*k);cv.height=Math.round(H*k);
+  var x=cv.getContext('2d'),cs=getComputedStyle(document.body);x.scale(k,k);x.textBaseline='middle';
+  x.fillStyle=cs.backgroundColor||'#fff';x.fillRect(0,0,W,H);x.fillStyle=cs.color||'#000';return x}
+// 표를 그림으로. 칸의 배경색·글자색은 화면 그대로
+function capTable(table,title){
+  if(!table)throw new Error('no table');
+  var rows=table.rows,W=Math.max(Math.min(table.parentNode.clientWidth||360,820),320),pad=8,tw=W-pad*2,
+    headH=26,rowH=22,titleH=30,H=titleH+headH+rowH*(rows.length-1)+pad,cols=[],sum=0,i,j;
+  for(j=0;j<rows[0].cells.length;j++){var cw=rows[0].cells[j].offsetWidth||40;cols.push(cw);sum+=cw}
+  cols=cols.map(function(c){return tw*c/sum});
+  var x=capCanvas(W,H),y=titleH;
+  x.font=capFont(15,1);x.textAlign='left';x.fillText(title,pad+2,titleH/2,tw-4);
+  for(i=0;i<rows.length;i++){
+    var rh=i==0?headH:rowH,cx=pad;
+    for(j=0;j<rows[i].cells.length;j++){
+      var cell=rows[i].cells[j],txt=cell.textContent.trim(),ccs=getComputedStyle(cell),cbg=ccs.backgroundColor,bold=i==0||j==0;
+      if(cbg&&cbg!='transparent'&&cbg!='rgba(0, 0, 0, 0)'){x.fillStyle=cbg;x.fillRect(cx,y,cols[j],rh)}
+      x.fillStyle=ccs.color;x.font=capFont(12,bold);
+      var up=i?txt.search(/[▲▼]/):-1;
+      if(up>0){
+        /* "3 ▲2" 형태: 순위 숫자는 칸의 글자색, 오르내림 표시는 화면의 색으로 */
+        var main=txt.slice(0,up).trim()+' ',sub=txt.slice(up),mw=x.measureText(main).width;
+        x.font=capFont(10,1);var tx0=cx+(cols[j]-mw-x.measureText(sub).width)/2;
+        x.textAlign='left';x.font=capFont(12,bold);x.fillText(main,tx0,y+rh/2+0.5);
+        x.font=capFont(10,1);x.fillStyle=getComputedStyle(cell.querySelector('span')).color;x.fillText(sub,tx0+mw,y+rh/2+0.5);
+      }else{x.textAlign='center';x.fillText(txt,cx+cols[j]/2,y+rh/2+0.5,cols[j]-4)}
+      x.strokeStyle='rgba(128,128,128,.55)';x.lineWidth=0.5;x.strokeRect(cx+0.25,y+0.25,cols[j]-0.5,rh-0.5);
+      cx+=cols[j];
     }
-    showImg(cv.toDataURL('image/png'));
-  }catch(e){
-    ovl('<div style="padding:40px 0">캡쳐에 실패했습니다.<br><span style="font-size:12px;opacity:.7">'+esc(e&&e.message?e.message:e)+'</span><br><button class="btn" onclick="closeO()">닫기</button></div>');
-  }},30)}
+    y+=rh;
+  }
+  return x.canvas.toDataURL('image/png')}
+// 대진표를 그림으로. 화면에서 옆으로 밀어야 보이는 칸까지 모두 담는다. r0: 0 승자조, 5 패자조
+function capDraw(b,r0){
+  var nm=r0?['8강','4강','결승']:['16강','8강','4강','결승'],n0=r0?4:8,rn=nm.length,bw=136,bh=52,gap=22,pad=14,top=70,slot=66,
+    W=pad*2+rn*(bw+gap)+96,H=top+n0*slot+pad,x=capCanvas(W,H),c,i,q;
+  function v(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+  function tx(s,px,bold,col,al,X,Y,w){x.font=capFont(px,bold);x.fillStyle=col;x.textAlign=al;x.fillText(s,X,Y,w)}
+  function X(c){return pad+c*(bw+gap)}function Y(c,i){return top+slot*(1<<c)*(i+.5)}
+  var fg=v('--tx'),mu=v('--mu'),ln=v('--ln'),ac=v('--ac'),card=v('--card');
+  tx('🎾 '+b.name+' · '+(r0?'패자조':'승자조'),17,1,fg,'left',pad,24,W-pad*2-90);tx(b.date,12,0,mu,'right',W-pad,24);
+  for(c=0;c<rn;c++){tx(nm[c],12,1,mu,'center',X(c)+bw/2,54);
+    for(i=0;i<(n0>>c);i++){var r=r0+c,k=r+'-'+i;if(r0&&!brHas(b,r,i))continue;
+      var p=brPart(b,r,i),w=p[0]&&p[1]?b.res[k]:0,pt=w?/^(\d+):(\d+)$/.exec(b.sc[k]||''):null,x0=X(c),y0=Y(c,i)-bh/2;
+      x.strokeStyle=mu;x.lineWidth=.7;x.beginPath();
+      if(c<rn-1){x.moveTo(x0+bw,Y(c,i));x.lineTo(x0+bw+gap/2,Y(c,i));x.lineTo(x0+bw+gap/2,Y(c+1,i>>1));x.lineTo(x0+bw+gap,Y(c+1,i>>1))}
+      else{x.moveTo(x0+bw,Y(c,i));x.lineTo(x0+bw+gap,Y(c,i))}
+      x.stroke();x.fillStyle=card;x.fillRect(x0,y0,bw,bh);
+      for(q=0;q<2;q++){var id=p[q],win=w&&w==id,ym=y0+bh*(q*2+1)/4,pl=id&&P(id),sd=b.seeds.indexOf(id);
+        if(win){x.globalAlpha=.14;x.fillStyle=ac;x.fillRect(x0,y0+q*bh/2,bw,bh/2);x.globalAlpha=1}
+        var s=id?(sd>=0?'['+(sd+1)+'] ':'')+(pl?dn(pl.name)+(pl.guest?' (게)':''):'?'):r==0||r0&&!brHas(b,r-1,2*i+q)?'부전승':'—';
+        tx(s+(win?' ✓':''),13,win,!id||w&&!win?mu:win?ac:fg,'left',x0+8,ym+.5,bw-34);
+        if(pt)tx(pt[win?1:2],13,win,win?ac:mu,'right',x0+bw-8,ym+.5)}
+      x.strokeStyle=ln;x.lineWidth=1;x.strokeRect(x0+.5,y0+.5,bw-1,bh-1);x.beginPath();x.moveTo(x0,y0+bh/2);x.lineTo(x0+bw,y0+bh/2);x.stroke()}}
+  var ch=brAdv(b,r0+rn-1,0),cx=X(rn)+48,cy=Y(rn-1,0),cp=ch&&P(ch);
+  tx(r0?'패자조 우승':'우승',12,1,mu,'center',cx,54);
+  if(cp){tx('🏆',22,0,fg,'center',cx,cy-16);tx(dn(cp.name),15,1,ac,'center',cx,cy+12,92)}else tx('—',13,0,mu,'center',cx,cy);
+  return x.canvas.toDataURL('image/png')}
 var SEASON='2026-12-16';
 var INITPTS=[273,223,541,70,2200,475,925,1045,341,1273,574,413,519,386,305,452,398,357,121,425,296,187,343,276,370,156,137,257,26,261,14,24,309,36,27,2,25,0,0,0,0];
 var irMsg='',INIT40='박승태 송기정 김병식 정희석 이홍석 김영근 최정훈 이건호 강민철 황두진 박동재 송성영 최경석 신성현 이남식 박대영 김경준 현성욱 최현준 윤기진 최원민 김진 홍연택 정석호 윤병우 김민석 강민석 이규창 하맹호 이동훈 김종수 박재현 이준수 배종원 정성범 손중환 이경률 김지윤 임승권 김종현'.split(' ');
@@ -690,7 +706,8 @@ function reBr(id){var b=brList().find(function(x){return x.id==id});if(!b||!brCa
   at.forEach(function(i,n){b.slots[i]=now[n]});brNote={id:id,t:'자리를 다시 섞었습니다.'};brMove(b);draw()}
 function delBr(id){if(brDel!=id){brDel=id;trErr=true;trMsg='한 번 더 누르면 대진표와 그 경기 기록, 입상 점수가 삭제됩니다.';return draw()}brDel=null;S.matches=S.matches.filter(function(m){return m.br!=id});S.adj=S.adj.filter(function(a){return a.br!=id});brRemove(id);trId=null;trErr=false;trMsg='삭제했습니다.';save();draw()}
 function brHtml(b){var n=brLos(b);
-  return brDraw(b,0,['16강','8강','4강','결승'],'우승')+'<div style="margin:16px 0 8px;padding-top:12px;border-top:1px solid var(--ln)"><b>패자조</b> <span class="mu">'+(n>1?'16강에서 진 '+n+'명':'16강에서 지는 사람이 2명 이상일 때 열립니다.')+'</span></div>'+(n>1?brDraw(b,5,['8강','4강','결승'],'패자조 우승'):'')}
+  function head(t,note,r0,css){return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;'+css+'"><div style="flex:1;min-width:0"><b>'+t+'</b> <span class="mu">'+note+'</span></div>'+(r0&&n<2?'':capBtn('capBr('+b.id+','+r0+')'))+'</div>'}
+  return head('승자조','',0,'')+brDraw(b,0,['16강','8강','4강','결승'],'우승')+head('패자조',n>1?'16강에서 진 '+n+'명':'16강에서 지는 사람이 2명 이상일 때 열립니다.',5,'margin-top:16px;padding-top:12px;border-top:1px solid var(--ln)')+(n>1?brDraw(b,5,['8강','4강','결승'],'패자조 우승'):'')}
 function brDraw(b,r0,nm,ttl){var n0=r0?4:8,rn=nm.length,H=n0*84,sd=b.seeds,h='<div id="brw'+(r0||'')+'" style="overflow-x:auto"><div style="display:flex;gap:8px;min-width:'+(rn*140+110)+'px">';
   for(var c=0;c<rn;c++){var r=r0+c;h+='<div style="flex:0 0 132px"><div class="mu" style="text-align:center;margin-bottom:4px"><b>'+nm[c]+'</b></div><div style="height:'+H+'px;display:flex;flex-direction:column;justify-content:space-around">';
     for(var i=0;i<(n0>>c);i++){var p=brPart(b,r,i),k=r+'-'+i,ok=p[0]&&p[1],w=ok?b.res[k]:0,pt=w?/^(\d+):(\d+)$/.exec(b.sc[k]||''):null;
