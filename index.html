@@ -230,6 +230,8 @@ function calc(asOf){var ev0=asOf||td(),cut=(S.seasons||[SEASON]).filter(function
 // 직전 기록일과 견준 순위 변동(+ 상승, - 하락). 2승으로 오른 사람(1)과 순위 조정(월간 미참가)으로 내린 사람(2)만 센다.
 // 남의 승급에 밀려 내려가거나, 남이 내려가 저절로 올라가거나, 조정으로 올린 것은 0
 function rkMove(C,id,i){var pi=C.prev?C.prev.filter(function(x){return !isOff(P(x))}).indexOf(id):-1,d=pi<0?0:pi-i;return (C.chg[id]||0)&(d>0?1:2)?d:0}
+// 최근 기록일에 2승으로 승급한 사람. 남의 승급에 밀려 최종 순위가 그대로거나 내려가도 승급 표시는 남긴다
+function rkPromo(C,id){return !!((C.chg[id]||0)&1)}
 function mvTag(d,dark){return d?' <span style="font-size:10px;font-weight:700;color:'+(d>0?'#d00">▲'+d:(dark?'#6db8ff':'#1e88e5')+'">▼'+-d)+'</span>':''}
 function optsAll(order,sel){var ao=order.filter(function(id){return !isOff(P(id))}),so=ao.concat(order.filter(function(id){return P(id).status=='휴회'}),order.filter(function(id){return P(id).status=='탈회'}));return '<option value="">선택</option>'+so.map(function(id){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(isOff(p)?p.status+' ':(ao.indexOf(id)+1)+'위 ')+esc(dn(p.name))+' ('+p.grade+')</option>'}).join('')} function opts(order,sel){var ao=order.filter(function(id){return !isOff(P(id))});return '<option value="">선택</option>'+ao.map(function(id,i){var p=P(id);return '<option value="'+id+'"'+(sel==id?' selected':'')+'>'+(i+1)+'위 '+esc(dn(p.name))+' ('+p.grade+')</option>'}).join('')}
 function offList(){var off=S.players.filter(function(p){return !p.guest&&isOff(p)});if(!off.length)return '';
@@ -483,7 +485,7 @@ function gp(tok,mk){if(!tok)return 0;var m=tok.match(/^(.+?)[(（]([SABCsabc])[)
 function gtab(){var g=S.players.filter(function(p){return p.guest});if(!g.length)return '';return '<div class="card wrap"><b>게스트</b> <span class="mu">랭킹 밖 선수 · 경기 입력에서 선택 가능 · 회원으로 전환해도 게스트 시절 경기는 승급·점수에 반영되지 않습니다</span><table><tr><th>이름</th><th>등급</th><th></th></tr>'+g.map(function(p){return '<tr><td class="l"><input value="'+esc(dn(p.name))+'" style="width:100px" onchange="setN('+p.id+',this.value)"></td><td><select style="width:60px" onchange="setG('+p.id+',this.value)">'+['S','A','B','C'].map(function(x){return '<option'+(x==p.grade?' selected':'')+'>'+x+'</option>'}).join('')+'</select></td><td><button class="btn sm" onclick="convertGuest('+p.id+')">회원 전환</button> <button class="btn sm d" onclick="delP('+p.id+')">삭제</button></td></tr>'}).join('')+'</table></div>'}
 function allDates(){var o={};S.matches.forEach(function(m){o[m.date]=1});S.moves.forEach(function(v){o[v.date]=1});return Object.keys(o).sort().reverse()}
 function dopts(sel,ds){return ds.map(function(d){return '<option value="'+d+'"'+(sel==d?' selected':'')+'>'+d+'</option>'}).join('')}
-function rkCell(C,id,i){return (i+1)+mvTag(rkMove(C,id,i),1)}   // 순위 칸은 늘 검은 바탕
+function rkCell(C,id,i){var d=rkMove(C,id,i);if(d)return (i+1)+mvTag(d,1);return (i+1)+(rkPromo(C,id)?' <span style="font-size:10px;font-weight:700;color:#d00">▲승급</span>':'')}   // 순위 칸은 늘 검은 바탕
 function daySum(C,d){var ag={},ml=S.matches.filter(function(m){return m.date==d});if(!ml.length)return '';
   var add=function(id,w,l,p){var o=ag[id]||(ag[id]={id:id,g:0,w:0,l:0,p:0});o.g++;o.w+=w;o.l+=l;o.p+=p};
   ml.forEach(function(m){var f=C.info[m.id]||{pw:0,pl:1};add(m.w,1,0,f.pw);add(m.l,0,1,f.pl)});
@@ -503,7 +505,7 @@ function dayPop(el,id,d){var old=document.getElementById('daypop');if(old){var s
   var y=r.top+window.scrollY-ph-8;if(y<window.scrollY+8)y=r.bottom+window.scrollY+8;
   p.style.left=x+'px';p.style.top=y+'px';
   setTimeout(function(){document.addEventListener('click',function h(e){if(!p.contains(e.target)){p.remove();document.removeEventListener('click',h)}})},0)}
-function rkTd(C,id,i){return rkMove(C,id,i)>0?' style="background:#ffeb00;color:#000"':''}
+function rkTd(C,id,i){return rkMove(C,id,i)>0||rkPromo(C,id)?' style="background:#ffeb00;color:#000"':''}
 function fnote(C){var ld=C.dates[C.dates.length-1],it=C.proL.filter(function(x){return x.d==ld});if(!it.length)return '';return '<div style="font-size:12px;font-weight:600;margin:6px 2px 0">'+it.map(function(x){return '*'+esc(x.w)+' '+esc(x.l)+' 2승'}).join('<br>')+'</div>'}
 function rankGraph(C,id){
   var pts=[],r0=C.init.indexOf(id)+1;if(r0>0)pts.push({l:'시작',r:r0});
