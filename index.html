@@ -611,8 +611,8 @@ function capDraw(b,r0){
       x.strokeStyle=bb;x.lineWidth=1;x.strokeRect(x0+.5,y0+.5,bw-1,bh-1);x.beginPath();x.moveTo(x0,y0+bh/2);x.lineTo(x0+bw,y0+bh/2);x.stroke()}}
   var ch=brAdv(b,r0+rn-1,0),cx=X(rn)+bw/2,cy=Y(rn-1,0),cp=ch&&P(ch);
   tx(r0?'패자조 우승':'우승',12,1,mu,'center',cx,54);
-  x.fillStyle=v(cp?'--bf':'--bx');x.fillRect(X(rn),cy-bh/2,bw,bh);x.strokeStyle=bb;x.lineWidth=1;x.strokeRect(X(rn)+.5,cy-bh/2+.5,bw-1,bh-1);
-  tx(cp?'🏆 '+dn(cp.name):'—',15,cp,cp?'#fff':mu,'center',cx,cy+.5,bw-8);
+  x.fillStyle=v(cp?'--bf':'--bx');x.fillRect(X(rn),cy-bh/4,bw,bh/2);x.strokeStyle=bb;x.lineWidth=1;x.strokeRect(X(rn)+.5,cy-bh/4+.5,bw-1,bh/2-1);
+  tx(cp?dn(cp.name)+' 🏆':'—',13,cp,cp?'#fff':mu,'left',X(rn)+8,cy+.5,bw-16);
   return x.canvas.toDataURL('image/png')}
 var SEASON='2026-12-16';
 var INITPTS=[273,223,541,70,2200,475,925,1045,341,1273,574,413,519,386,305,452,398,357,121,425,296,187,343,276,370,156,137,257,26,261,14,24,309,36,27,2,25,0,0,0,0];
@@ -768,7 +768,7 @@ function brDraw(b,r0,nm,ttl){var n0=r0?4:8,rn=nm.length,H=n0*84,bw=124,gap=20,hd
       h+='</div>'+(b.sc[k]&&!pt?'<div class="mu" style="position:absolute;left:8px;top:calc(50% + 33px);font-size:11px;line-height:9px">'+esc(b.sc[k])+'</div>':'')+'</div>'}
     h+='</div>'}
   var ch=brAdv(b,r0+rn-1,0);
-  h+='<div style="flex:0 0 '+bw+'px">'+top(ttl)+'<div style="height:'+H+'px;display:flex;align-items:center"><div class="bkb"><div class="bkr'+(ch&&P(ch)?' win':'')+'" style="height:64px"><div style="flex:1;min-width:0;text-align:center;line-height:64px;font-size:15px">'+(ch&&P(ch)?'🏆 '+esc(dn(P(ch).name)):'<span class="mu">—</span>')+'</div></div></div></div></div>';
+  h+='<div style="flex:0 0 '+bw+'px">'+top(ttl)+'<div style="height:'+H+'px;display:flex;align-items:center"><div class="bkb"><div class="bkr'+(ch&&P(ch)?' win':'')+'" ><div style="flex:1;min-width:0">'+(ch&&P(ch)?esc(dn(P(ch).name))+' 🏆':'<span class="mu">—</span>')+'</div></div></div></div></div>';
   return h+'</div></div>'}
 function joinedOf(id){var p=P(id);if(p&&p.joined)return p.joined;var f='';S.matches.forEach(function(m){if((m.w==id||m.l==id)&&(!f||m.date<f))f=m.date});return f}
 function setJ(id,v){var p=P(id);if(!p)return;if(v)p.joined=v;else delete p.joined;save();draw()}
